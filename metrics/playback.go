@@ -4,334 +4,572 @@ import (
 	"math"
 	"time"
 
-	"github.com/aoiasakawa/aoitube/core"
 	"github.com/aoiasakawa/aoitube/utils"
 )
 
-// Playback error counts reported since the last time we collected metrics.
-var (
-	windowedErrorCounts           = map[string]float64{}
-	windowedQualityVariantChanges = map[string]float64{}
-	windowedBandwidths            = map[string]float64{}
-	windowedLatencies             = map[string]float64{}
-	windowedDownloadDurations     = map[string]float64{}
+const (
+	playbackClientTTL        = 45 * time.Second
+	playbackErrorWindow      = 60 * time.Second
+	maxPlaybackHistoryValues = 240 // 1 hour at 15s intervals
 )
 
-func handlePlaybackPolling() {
-	metrics.m.Lock()
-	defer metrics.m.Unlock()
+// PlaybackSample represents a single validated client telemetry report.
+// Optional numeric pointers distinguish omitted/unmeasured fields (nil) from 0.
+type PlaybackSample struct {
+	Protocol              string
+	Bandwidth             *float64
+	Latency               *float64
+	DownloadDuration      *float64
+	Errors                float64
+	QualityVariantChanges float64
+}
 
-	// Make sure this is fired first before all the values get cleared below.
-	if _getStatus().Online {
-		generateStreamHealthOverview()
+// CurrentPlaybackSnapshot holds live values derived from active clients in the
+// rolling window so dashboards update immediately without waiting for a tick.
+type CurrentPlaybackSnapshot struct {
+	ReportingViewers       int      `json:"reportingViewers"`
+	MedianBandwidth        *float64 `json:"medianBandwidth,omitempty"`
+	MedianLatency          *float64 `json:"medianLatency,omitempty"`
+	MedianDownloadDuration *float64 `json:"medianDownloadDuration,omitempty"`
+	RecentErrors           float64  `json:"recentErrors"`
+	RecentQualityChanges   float64  `json:"recentQualityChanges"`
+	Protocols              []string `json:"protocols"`
+}
+
+type playbackClientSnapshot struct {
+	UpdatedAt        time.Time
+	Protocol         string
+	Bandwidth        *float64
+	Latency          *float64
+	DownloadDuration *float64
+}
+
+type clientErrorEvent struct {
+	At       time.Time
+	ClientID string
+	Count    float64
+}
+
+type clientVariantChangeEvent struct {
+	At       time.Time
+	ClientID string
+	Count    float64
+}
+
+var (
+	activePlaybackClients        = map[string]playbackClientSnapshot{}
+	pendingErrorCounts           = map[string]float64{}
+	pendingQualityVariantChanges = map[string]float64{}
+	recentErrorEvents            = []clientErrorEvent{}
+	recentVariantChangeEvents    = []clientVariantChangeEvent{}
+	playbackWasOnline            = false
+)
+
+func floatPtr(v float64) *float64 {
+	c := v
+	return &c
+}
+
+func appendCapped(series []TimestampedValue, val TimestampedValue) []TimestampedValue {
+	series = append(series, val)
+	if len(series) > maxPlaybackHistoryValues {
+		series = series[len(series)-maxPlaybackHistoryValues:]
+	}
+	return series
+}
+
+func ensureMetricsInitialized() {
+	if metrics == nil {
+		metrics = new(CollectedMetrics)
+	}
+}
+
+func resetPlaybackStateLocked() {
+	activePlaybackClients = map[string]playbackClientSnapshot{}
+	pendingErrorCounts = map[string]float64{}
+	pendingQualityVariantChanges = map[string]float64{}
+	recentErrorEvents = nil
+	recentVariantChangeEvents = nil
+	if metrics != nil {
+		metrics.errorCount = nil
+		metrics.lowestBitrate = nil
+		metrics.medianBitrate = nil
+		metrics.highestBitrate = nil
+		metrics.medianSegmentDownloadSeconds = nil
+		metrics.minimumSegmentDownloadSeconds = nil
+		metrics.maximumSegmentDownloadSeconds = nil
+		metrics.minimumLatency = nil
+		metrics.maximumLatency = nil
+		metrics.medianLatency = nil
+		metrics.qualityVariantChanges = nil
+		metrics.streamHealthOverview = nil
+	}
+}
+
+func prunePlaybackStateLocked(now time.Time) {
+	clientCutoff := now.Add(-playbackClientTTL)
+	for id, c := range activePlaybackClients {
+		if c.UpdatedAt.Before(clientCutoff) {
+			delete(activePlaybackClients, id)
+		}
 	}
 
-	collectPlaybackErrorCount()
-	collectLatencyValues()
-	collectSegmentDownloadDuration()
-	collectLowestBandwidth()
-	collectQualityVariantChanges()
+	windowCutoff := now.Add(-playbackErrorWindow)
+	keptErr := recentErrorEvents[:0]
+	for _, ev := range recentErrorEvents {
+		if !ev.At.Before(windowCutoff) {
+			keptErr = append(keptErr, ev)
+		}
+	}
+	recentErrorEvents = keptErr
+
+	keptChanges := recentVariantChangeEvents[:0]
+	for _, ev := range recentVariantChangeEvents {
+		if !ev.At.Before(windowCutoff) {
+			keptChanges = append(keptChanges, ev)
+		}
+	}
+	recentVariantChangeEvents = keptChanges
 }
 
-// RegisterPlaybackErrorCount will add to the windowed playback error count.
+func isOnline() bool {
+	if _getStatus == nil {
+		return false
+	}
+	return _getStatus().Online
+}
+
+func knownViewerCount() int {
+	if _getStatus == nil {
+		return 0
+	}
+	return _getStatus().ViewerCount
+}
+
+// RecordPlaybackSample records a validated playback telemetry sample for a
+// client, updates the live snapshot immediately, and refreshes health status.
+func RecordPlaybackSample(clientID string, sample PlaybackSample) {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+
+	now := time.Now()
+	online := isOnline()
+	if online && !playbackWasOnline {
+		resetPlaybackStateLocked()
+	}
+	playbackWasOnline = online
+
+	prunePlaybackStateLocked(now)
+
+	snap := activePlaybackClients[clientID]
+	snap.UpdatedAt = now
+	if sample.Protocol != "" {
+		snap.Protocol = sample.Protocol
+	} else if snap.Protocol == "" {
+		snap.Protocol = "hls"
+	}
+	if sample.Bandwidth != nil {
+		snap.Bandwidth = floatPtr(*sample.Bandwidth)
+	}
+	if sample.Latency != nil {
+		snap.Latency = floatPtr(*sample.Latency)
+	}
+	if sample.DownloadDuration != nil {
+		snap.DownloadDuration = floatPtr(*sample.DownloadDuration)
+	}
+	activePlaybackClients[clientID] = snap
+
+	if sample.Errors > 0 {
+		pendingErrorCounts[clientID] += sample.Errors
+		recentErrorEvents = append(recentErrorEvents, clientErrorEvent{
+			At:       now,
+			ClientID: clientID,
+			Count:    sample.Errors,
+		})
+	}
+	if sample.QualityVariantChanges > 0 {
+		pendingQualityVariantChanges[clientID] += sample.QualityVariantChanges
+		recentVariantChangeEvents = append(recentVariantChangeEvents, clientVariantChangeEvent{
+			At:       now,
+			ClientID: clientID,
+			Count:    sample.QualityVariantChanges,
+		})
+	}
+
+	if online {
+		generateStreamHealthOverviewLocked(now)
+	}
+}
+
+func handlePlaybackPolling() {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+
+	now := time.Now()
+	online := isOnline()
+	if online && !playbackWasOnline {
+		resetPlaybackStateLocked()
+	}
+	playbackWasOnline = online
+
+	prunePlaybackStateLocked(now)
+
+	if !online {
+		metrics.streamHealthOverview = nil
+		pendingErrorCounts = map[string]float64{}
+		pendingQualityVariantChanges = map[string]float64{}
+		return
+	}
+
+	// Update health overview before draining pending tick counters.
+	generateStreamHealthOverviewLocked(now)
+
+	if len(activePlaybackClients) == 0 && len(pendingErrorCounts) == 0 && len(pendingQualityVariantChanges) == 0 {
+		return
+	}
+
+	collectPlaybackErrorCountLocked(now)
+	collectQualityVariantChangesLocked(now)
+	collectLatencyValuesLocked(now)
+	collectSegmentDownloadDurationLocked(now)
+	collectBandwidthLocked(now)
+}
+
+// RegisterPlaybackErrorCount accumulates error counts for the client.
 func RegisterPlaybackErrorCount(clientID string, count float64) {
-	metrics.m.Lock()
-	defer metrics.m.Unlock()
-	windowedErrorCounts[clientID] = count
-	// windowedErrorCounts = append(windowedErrorCounts, count)
+	if count <= 0 {
+		return
+	}
+	RecordPlaybackSample(clientID, PlaybackSample{Errors: count})
 }
 
-// RegisterQualityVariantChangesCount will add to the windowed quality variant
-// change count.
+// RegisterQualityVariantChangesCount accumulates quality variant changes.
 func RegisterQualityVariantChangesCount(clientID string, count float64) {
-	metrics.m.Lock()
-	defer metrics.m.Unlock()
-	windowedQualityVariantChanges[clientID] = count
+	if count <= 0 {
+		return
+	}
+	RecordPlaybackSample(clientID, PlaybackSample{QualityVariantChanges: count})
 }
 
-// RegisterPlayerBandwidth will add to the windowed playback bandwidth.
+// RegisterPlayerBandwidth records the client's latest bandwidth estimate (kbps).
 func RegisterPlayerBandwidth(clientID string, kbps float64) {
-	metrics.m.Lock()
-	defer metrics.m.Unlock()
-	windowedBandwidths[clientID] = kbps
+	if kbps <= 0 {
+		return
+	}
+	RecordPlaybackSample(clientID, PlaybackSample{Bandwidth: floatPtr(kbps)})
 }
 
-// RegisterPlayerLatency will add to the windowed player latency values.
+// RegisterPlayerLatency records the client's latest latency estimate (seconds).
 func RegisterPlayerLatency(clientID string, seconds float64) {
-	metrics.m.Lock()
-	defer metrics.m.Unlock()
-	windowedLatencies[clientID] = seconds
+	if seconds < 0 {
+		return
+	}
+	RecordPlaybackSample(clientID, PlaybackSample{Latency: floatPtr(seconds)})
 }
 
-// RegisterPlayerSegmentDownloadDuration will add to the windowed player segment
-// download duration values.
+// RegisterPlayerSegmentDownloadDuration records the client's latest segment download duration (seconds).
 func RegisterPlayerSegmentDownloadDuration(clientID string, seconds float64) {
-	metrics.m.Lock()
-	defer metrics.m.Unlock()
-	windowedDownloadDurations[clientID] = seconds
+	if seconds <= 0 {
+		return
+	}
+	RecordPlaybackSample(clientID, PlaybackSample{DownloadDuration: floatPtr(seconds)})
 }
 
-// collectPlaybackErrorCount will take all of the error counts each individual
-// player reported and average them into a single metric. This is done so
-// one person with bad connectivity doesn't make it look like everything is
-// horrible for everyone.
-func collectPlaybackErrorCount() {
-	valueSlice := utils.Float64MapToSlice(windowedErrorCounts)
+func collectPlaybackErrorCountLocked(now time.Time) {
+	valueSlice := utils.Float64MapToSlice(pendingErrorCounts)
 	count := utils.Sum(valueSlice)
-	windowedErrorCounts = map[string]float64{}
+	pendingErrorCounts = map[string]float64{}
 
-	metrics.errorCount = append(metrics.errorCount, TimestampedValue{
-		Time:  time.Now(),
+	metrics.errorCount = appendCapped(metrics.errorCount, TimestampedValue{
+		Time:  now,
 		Value: count,
 	})
 
-	if len(metrics.errorCount) > maxCollectionValues {
-		metrics.errorCount = metrics.errorCount[1:]
+	if playbackErrorCount != nil {
+		playbackErrorCount.Set(count)
 	}
-
-	// Save to Prometheus collector.
-	playbackErrorCount.Set(count)
 }
 
-func collectSegmentDownloadDuration() {
-	median := 0.0
-	max := 0.0
-	min := 0.0
+func collectQualityVariantChangesLocked(now time.Time) {
+	valueSlice := utils.Float64MapToSlice(pendingQualityVariantChanges)
+	count := utils.Sum(valueSlice)
+	pendingQualityVariantChanges = map[string]float64{}
 
-	valueSlice := utils.Float64MapToSlice(windowedDownloadDurations)
+	metrics.qualityVariantChanges = appendCapped(metrics.qualityVariantChanges, TimestampedValue{
+		Time:  now,
+		Value: count,
+	})
+}
 
-	if len(valueSlice) > 0 {
-		median = utils.Median(valueSlice)
-		min, max = utils.MinMax(valueSlice)
-		windowedDownloadDurations = map[string]float64{}
+func collectSegmentDownloadDurationLocked(now time.Time) {
+	var vals []float64
+	for _, c := range activePlaybackClients {
+		if c.DownloadDuration != nil && c.Protocol != "webrtc" {
+			vals = append(vals, *c.DownloadDuration)
+		}
 	}
+	if len(vals) == 0 {
+		return
+	}
+	median := utils.Median(vals)
+	minVal, maxVal := utils.MinMax(vals)
 
-	metrics.medianSegmentDownloadSeconds = append(metrics.medianSegmentDownloadSeconds, TimestampedValue{
-		Time:  time.Now(),
+	metrics.medianSegmentDownloadSeconds = appendCapped(metrics.medianSegmentDownloadSeconds, TimestampedValue{
+		Time:  now,
 		Value: median,
 	})
-
-	if len(metrics.medianSegmentDownloadSeconds) > maxCollectionValues {
-		metrics.medianSegmentDownloadSeconds = metrics.medianSegmentDownloadSeconds[1:]
-	}
-
-	metrics.minimumSegmentDownloadSeconds = append(metrics.minimumSegmentDownloadSeconds, TimestampedValue{
-		Time:  time.Now(),
-		Value: min,
+	metrics.minimumSegmentDownloadSeconds = appendCapped(metrics.minimumSegmentDownloadSeconds, TimestampedValue{
+		Time:  now,
+		Value: minVal,
 	})
-
-	if len(metrics.minimumSegmentDownloadSeconds) > maxCollectionValues {
-		metrics.minimumSegmentDownloadSeconds = metrics.minimumSegmentDownloadSeconds[1:]
-	}
-
-	metrics.maximumSegmentDownloadSeconds = append(metrics.maximumSegmentDownloadSeconds, TimestampedValue{
-		Time:  time.Now(),
-		Value: max,
+	metrics.maximumSegmentDownloadSeconds = appendCapped(metrics.maximumSegmentDownloadSeconds, TimestampedValue{
+		Time:  now,
+		Value: maxVal,
 	})
+}
 
-	if len(metrics.maximumSegmentDownloadSeconds) > maxCollectionValues {
-		metrics.maximumSegmentDownloadSeconds = metrics.maximumSegmentDownloadSeconds[1:]
+func collectLatencyValuesLocked(now time.Time) {
+	var vals []float64
+	for _, c := range activePlaybackClients {
+		if c.Latency != nil {
+			vals = append(vals, *c.Latency)
+		}
 	}
-}
-
-// GetMedianDownloadDurationsOverTime will return a window of durations errors over time.
-func GetMedianDownloadDurationsOverTime() []TimestampedValue {
-	return metrics.medianSegmentDownloadSeconds
-}
-
-// GetMaximumDownloadDurationsOverTime will return a maximum durations errors over time.
-func GetMaximumDownloadDurationsOverTime() []TimestampedValue {
-	return metrics.maximumSegmentDownloadSeconds
-}
-
-// GetMinimumDownloadDurationsOverTime will return a maximum durations errors over time.
-func GetMinimumDownloadDurationsOverTime() []TimestampedValue {
-	return metrics.minimumSegmentDownloadSeconds
-}
-
-// GetPlaybackErrorCountOverTime will return a window of playback errors over time.
-func GetPlaybackErrorCountOverTime() []TimestampedValue {
-	return metrics.errorCount
-}
-
-func collectLatencyValues() {
-	median := 0.0
-	min := 0.0
-	max := 0.0
-
-	valueSlice := utils.Float64MapToSlice(windowedLatencies)
-	windowedLatencies = map[string]float64{}
-
-	if len(valueSlice) > 0 {
-		median = utils.Median(valueSlice)
-		min, max = utils.MinMax(valueSlice)
-		windowedLatencies = map[string]float64{}
+	if len(vals) == 0 {
+		return
 	}
+	median := utils.Median(vals)
+	minVal, maxVal := utils.MinMax(vals)
 
-	metrics.medianLatency = append(metrics.medianLatency, TimestampedValue{
-		Time:  time.Now(),
+	metrics.medianLatency = appendCapped(metrics.medianLatency, TimestampedValue{
+		Time:  now,
 		Value: median,
 	})
-
-	if len(metrics.medianLatency) > maxCollectionValues {
-		metrics.medianLatency = metrics.medianLatency[1:]
-	}
-
-	metrics.minimumLatency = append(metrics.minimumLatency, TimestampedValue{
-		Time:  time.Now(),
-		Value: min,
+	metrics.minimumLatency = appendCapped(metrics.minimumLatency, TimestampedValue{
+		Time:  now,
+		Value: minVal,
 	})
-
-	if len(metrics.minimumLatency) > maxCollectionValues {
-		metrics.minimumLatency = metrics.minimumLatency[1:]
-	}
-
-	metrics.maximumLatency = append(metrics.maximumLatency, TimestampedValue{
-		Time:  time.Now(),
-		Value: max,
+	metrics.maximumLatency = appendCapped(metrics.maximumLatency, TimestampedValue{
+		Time:  now,
+		Value: maxVal,
 	})
-
-	if len(metrics.maximumLatency) > maxCollectionValues {
-		metrics.maximumLatency = metrics.maximumLatency[1:]
-	}
 }
 
-// GetMedianLatencyOverTime will return the median latency values over time.
-func GetMedianLatencyOverTime() []TimestampedValue {
-	if len(metrics.medianLatency) == 0 {
-		return []TimestampedValue{}
+func collectBandwidthLocked(now time.Time) {
+	var vals []float64
+	for _, c := range activePlaybackClients {
+		if c.Bandwidth != nil {
+			vals = append(vals, *c.Bandwidth)
+		}
 	}
-
-	return metrics.medianLatency
-}
-
-// GetMinimumLatencyOverTime will return the min latency values over time.
-func GetMinimumLatencyOverTime() []TimestampedValue {
-	if len(metrics.minimumLatency) == 0 {
-		return []TimestampedValue{}
+	if len(vals) == 0 {
+		return
 	}
+	minVal, maxVal := utils.MinMax(vals)
+	median := utils.Median(vals)
 
-	return metrics.minimumLatency
-}
-
-// GetMaximumLatencyOverTime will return the max latency values over time.
-func GetMaximumLatencyOverTime() []TimestampedValue {
-	if len(metrics.maximumLatency) == 0 {
-		return []TimestampedValue{}
-	}
-
-	return metrics.maximumLatency
-}
-
-// collectLowestBandwidth will collect the bandwidth currently collected
-// so we can report to the streamer the worst possible streaming condition
-// being experienced.
-func collectLowestBandwidth() {
-	min := 0.0
-	median := 0.0
-	max := 0.0
-
-	valueSlice := utils.Float64MapToSlice(windowedBandwidths)
-
-	if len(windowedBandwidths) > 0 {
-		min, max = utils.MinMax(valueSlice)
-		min = math.Round(min)
-		max = math.Round(max)
-		median = utils.Median(valueSlice)
-		windowedBandwidths = map[string]float64{}
-	}
-
-	metrics.lowestBitrate = append(metrics.lowestBitrate, TimestampedValue{
-		Time:  time.Now(),
-		Value: math.Round(min),
+	metrics.lowestBitrate = appendCapped(metrics.lowestBitrate, TimestampedValue{
+		Time:  now,
+		Value: math.Round(minVal),
 	})
-
-	if len(metrics.lowestBitrate) > maxCollectionValues {
-		metrics.lowestBitrate = metrics.lowestBitrate[1:]
-	}
-
-	metrics.medianBitrate = append(metrics.medianBitrate, TimestampedValue{
-		Time:  time.Now(),
+	metrics.medianBitrate = appendCapped(metrics.medianBitrate, TimestampedValue{
+		Time:  now,
 		Value: math.Round(median),
 	})
-
-	if len(metrics.medianBitrate) > maxCollectionValues {
-		metrics.medianBitrate = metrics.medianBitrate[1:]
-	}
-
-	metrics.highestBitrate = append(metrics.highestBitrate, TimestampedValue{
-		Time:  time.Now(),
-		Value: math.Round(max),
+	metrics.highestBitrate = appendCapped(metrics.highestBitrate, TimestampedValue{
+		Time:  now,
+		Value: math.Round(maxVal),
 	})
-
-	if len(metrics.highestBitrate) > maxCollectionValues {
-		metrics.highestBitrate = metrics.highestBitrate[1:]
-	}
 }
 
-// GetSlowestDownloadRateOverTime will return the collected lowest bandwidth values
-// over time.
+func copySeries(in []TimestampedValue) []TimestampedValue {
+	if len(in) == 0 {
+		return []TimestampedValue{}
+	}
+	out := make([]TimestampedValue, len(in))
+	copy(out, in)
+	return out
+}
+
+// GetMedianDownloadDurationsOverTime returns median segment download durations.
+func GetMedianDownloadDurationsOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.medianSegmentDownloadSeconds)
+}
+
+// GetMaximumDownloadDurationsOverTime returns maximum segment download durations.
+func GetMaximumDownloadDurationsOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.maximumSegmentDownloadSeconds)
+}
+
+// GetMinimumDownloadDurationsOverTime returns minimum segment download durations.
+func GetMinimumDownloadDurationsOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.minimumSegmentDownloadSeconds)
+}
+
+// GetPlaybackErrorCountOverTime returns playback errors over time.
+func GetPlaybackErrorCountOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.errorCount)
+}
+
+// GetMedianLatencyOverTime returns median latency values over time.
+func GetMedianLatencyOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.medianLatency)
+}
+
+// GetMinimumLatencyOverTime returns minimum latency values over time.
+func GetMinimumLatencyOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.minimumLatency)
+}
+
+// GetMaximumLatencyOverTime returns maximum latency values over time.
+func GetMaximumLatencyOverTime() []TimestampedValue {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.maximumLatency)
+}
+
+// GetSlowestDownloadRateOverTime returns lowest bandwidth values over time.
 func GetSlowestDownloadRateOverTime() []TimestampedValue {
-	if len(metrics.lowestBitrate) == 0 {
-		return []TimestampedValue{}
-	}
-
-	return metrics.lowestBitrate
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.lowestBitrate)
 }
 
-// GetMedianDownloadRateOverTime will return the collected median bandwidth values.
+// GetMedianDownloadRateOverTime returns median bandwidth values over time.
 func GetMedianDownloadRateOverTime() []TimestampedValue {
-	if len(metrics.medianBitrate) == 0 {
-		return []TimestampedValue{}
-	}
-	return metrics.medianBitrate
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.medianBitrate)
 }
 
-// GetMaximumDownloadRateOverTime will return the collected maximum bandwidth values.
+// GetMaximumDownloadRateOverTime returns highest bandwidth values over time.
 func GetMaximumDownloadRateOverTime() []TimestampedValue {
-	if len(metrics.maximumLatency) == 0 {
-		return []TimestampedValue{}
-	}
-	return metrics.maximumLatency
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.highestBitrate)
 }
 
-// GetMinimumDownloadRateOverTime will return the collected minimum bandwidth values.
+// GetMinimumDownloadRateOverTime returns lowest bandwidth values over time.
 func GetMinimumDownloadRateOverTime() []TimestampedValue {
-	if len(metrics.minimumLatency) == 0 {
-		return []TimestampedValue{}
-	}
-	return metrics.minimumLatency
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.lowestBitrate)
 }
 
-// GetMaxDownloadRateOverTime will return the collected highest bandwidth values.
+// GetMaxDownloadRateOverTime returns highest bandwidth values over time.
 func GetMaxDownloadRateOverTime() []TimestampedValue {
-	if len(metrics.highestBitrate) == 0 {
-		return []TimestampedValue{}
-	}
-	return metrics.highestBitrate
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.highestBitrate)
 }
 
-func collectQualityVariantChanges() {
-	valueSlice := utils.Float64MapToSlice(windowedQualityVariantChanges)
-	count := utils.Sum(valueSlice)
-	windowedQualityVariantChanges = map[string]float64{}
-
-	metrics.qualityVariantChanges = append(metrics.qualityVariantChanges, TimestampedValue{
-		Time:  time.Now(),
-		Value: count,
-	})
-}
-
-// GetQualityVariantChangesOverTime will return the collected quality variant
-// changes.
+// GetQualityVariantChangesOverTime returns quality variant changes over time.
 func GetQualityVariantChangesOverTime() []TimestampedValue {
-	return metrics.qualityVariantChanges
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+	return copySeries(metrics.qualityVariantChanges)
 }
 
-// GetPlaybackMetricsRepresentation returns what percentage of all known players
-// the metrics represent.
+// GetCurrentPlaybackSnapshot returns live aggregate telemetry from active clients.
+func GetCurrentPlaybackSnapshot() CurrentPlaybackSnapshot {
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+
+	now := time.Now()
+	prunePlaybackStateLocked(now)
+
+	var bwVals, latVals, dlVals []float64
+	protoSet := map[string]struct{}{}
+	for _, c := range activePlaybackClients {
+		if c.Protocol != "" {
+			protoSet[c.Protocol] = struct{}{}
+		}
+		if c.Bandwidth != nil {
+			bwVals = append(bwVals, *c.Bandwidth)
+		}
+		if c.Latency != nil {
+			latVals = append(latVals, *c.Latency)
+		}
+		if c.DownloadDuration != nil && c.Protocol != "webrtc" {
+			dlVals = append(dlVals, *c.DownloadDuration)
+		}
+	}
+
+	var recentErr float64
+	for _, ev := range recentErrorEvents {
+		recentErr += ev.Count
+	}
+	var recentChanges float64
+	for _, ev := range recentVariantChangeEvents {
+		recentChanges += ev.Count
+	}
+
+	protos := make([]string, 0, len(protoSet))
+	for p := range protoSet {
+		protos = append(protos, p)
+	}
+
+	snap := CurrentPlaybackSnapshot{
+		ReportingViewers:     len(activePlaybackClients),
+		RecentErrors:         recentErr,
+		RecentQualityChanges: recentChanges,
+		Protocols:            protos,
+	}
+	if len(bwVals) > 0 {
+		snap.MedianBandwidth = floatPtr(math.Round(utils.Median(bwVals)))
+	}
+	if len(latVals) > 0 {
+		snap.MedianLatency = floatPtr(math.Round(utils.Median(latVals)*100) / 100)
+	}
+	if len(dlVals) > 0 {
+		snap.MedianDownloadDuration = floatPtr(math.Round(utils.Median(dlVals)*1000) / 1000)
+	}
+	return snap
+}
+
+// GetPlaybackMetricsRepresentation returns what percentage of known viewers
+// are currently reporting playback telemetry (never drops to 0 right after a tick).
 func GetPlaybackMetricsRepresentation() int {
-	totalPlayerCount := len(core.GetActiveViewers())
-	representation := utils.IntPercentage(len(windowedBandwidths), totalPlayerCount)
-	return representation
+	ensureMetricsInitialized()
+	metrics.m.Lock()
+	defer metrics.m.Unlock()
+
+	prunePlaybackStateLocked(time.Now())
+	reporting := len(activePlaybackClients)
+	if reporting == 0 {
+		return 0
+	}
+	total := knownViewerCount()
+	if reporting > total {
+		total = reporting
+	}
+	return utils.IntPercentage(reporting, total)
 }

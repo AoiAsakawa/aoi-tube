@@ -1,11 +1,12 @@
 import React, { FC, useEffect, useRef, useState, useCallback } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
-import { ProtocolBadge } from '../ProtocolBadge';
 import { PlayerChrome } from '../PlayerChrome/PlayerChrome';
 import ViewerPing from '../viewer-ping';
 import { withAccessToken } from '../../../utils/accessTokenUrl';
 import { getLocalStorage, setLocalStorage, PLAYER_VOLUME } from '../../../utils/localStorage';
+import type { PlaybackReporter } from '../metrics/playbackReporter';
+import { playWithFallback } from '../playWithFallback';
 import styles from './WebRTCPlayer.module.scss';
 
 export interface WebRTCPlayerProps {
@@ -20,22 +21,27 @@ interface WebRTCConfig {
 	iceServers: RTCIceServer[];
 }
 
-// Subset of the inbound-rtp video stats we read from getStats(); declared
-// locally because lib.dom's RTCStats base type does not carry these fields.
 interface InboundVideoStats {
 	type: string;
 	kind?: string;
+	ssrc?: number;
+	frameWidth?: number;
 	frameHeight?: number;
 	framesPerSecond?: number;
+	bytesReceived?: number;
+	timestamp?: number;
+	freezeCount?: number;
+	jitterBufferDelay?: number;
+	jitterBufferEmittedCount?: number;
 }
 
 // Same viewer heartbeat as the HLS player: without it WebRTC-only viewers
 // never appeared in the viewer count.
 const ping = new ViewerPing();
 
-// Deliberately a plain <video> with native browser controls: the operator
-// prefers this lightweight look for the low-latency player over the video.js
-// chrome used by standard playback.
+const ICE_GATHER_TIMEOUT_MS = 2000;
+const CONNECT_WATCHDOG_MS = 10_000;
+
 export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 	serverUrl,
 	online,
@@ -45,31 +51,46 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 	const { t } = useTranslation();
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+	const remoteStreamRef = useRef<MediaStream | null>(null);
 	const viewerIdRef = useRef<string | null>(null);
 	const mountedRef = useRef(true);
 	const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	// Guard concurrent connects via a ref, not state: keeping it out of the
-	// connect callback's dependencies is what prevents an infinite
-	// connect→setState→re-render→reconnect loop (which spammed the SFU with
-	// throwaway peer connections).
+	const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const reporterRef = useRef<PlaybackReporter | null>(null);
 	const isConnectingRef = useRef(false);
 	const onStateChangeRef = useRef(onConnectionStateChange);
-	const [connectionState, setConnectionState] = useState<RTCPeerConnectionState>('new');
+
+	const [connectionState, setConnectionState] = useState<RTCPeerConnectionState>('connecting');
+	const [needsUnmute, setNeedsUnmute] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [videoStats, setVideoStats] = useState<{
+		width: number;
 		height: number;
 		fps: number;
+		bitrateKbps?: number;
 		latencyMs?: number;
+		rttMs?: number;
 	} | null>(null);
-	// Jitter-buffer running totals from the previous stats sample, for the
-	// delta-based average buffer delay in the latency estimate.
-	const lastJitterRef = useRef<{ delay: number; count: number } | null>(null);
 
-	// Keep the latest onConnectionStateChange reachable without making it a
-	// dependency of the connect callback.
+	const lastSampleRef = useRef<{
+		ssrc?: number;
+		bytes: number;
+		ts: number;
+		jitterDelay: number;
+		jitterCount: number;
+		freezes: number;
+	} | null>(null);
+
 	useEffect(() => {
 		onStateChangeRef.current = onConnectionStateChange;
 	}, [onConnectionStateChange]);
+
+	const clearWatchdog = () => {
+		if (watchdogRef.current) {
+			clearTimeout(watchdogRef.current);
+			watchdogRef.current = null;
+		}
+	};
 
 	const fetchConfig = async (): Promise<WebRTCConfig | null> => {
 		try {
@@ -89,59 +110,108 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 	};
 
 	const disconnect = useCallback(() => {
+		clearWatchdog();
+		if (retryTimerRef.current) {
+			clearTimeout(retryTimerRef.current);
+			retryTimerRef.current = null;
+		}
 		if (peerConnectionRef.current) {
 			peerConnectionRef.current.close();
 			peerConnectionRef.current = null;
 		}
-
 		if (viewerIdRef.current) {
 			fetch(withAccessToken(`${serverUrl}/api/webrtc/disconnect?viewerId=${viewerIdRef.current}`), {
 				method: 'POST',
 			}).catch(console.error);
 			viewerIdRef.current = null;
 		}
-
+		remoteStreamRef.current = null;
+		lastSampleRef.current = null;
 		if (videoRef.current) {
 			videoRef.current.srcObject = null;
 		}
-
 		setConnectionState('closed');
 	}, [serverUrl]);
+
+	const enableSound = () => {
+		const v = videoRef.current;
+		if (!v) {
+			return;
+		}
+		v.muted = false;
+		setNeedsUnmute(false);
+		v.play().catch(() => {});
+	};
 
 	const connect = useCallback(async () => {
 		if (isConnectingRef.current || !online || !mountedRef.current) return;
 
 		isConnectingRef.current = true;
 		setError(null);
+		setConnectionState('connecting');
+		clearWatchdog();
+		watchdogRef.current = setTimeout(() => {
+			if (!mountedRef.current) {
+				return;
+			}
+			const pc = peerConnectionRef.current;
+			if (!pc || pc.connectionState !== 'connected') {
+				reporterRef.current?.recordError(1);
+				onStateChangeRef.current?.('failed');
+			}
+		}, CONNECT_WATCHDOG_MS);
 
 		try {
 			const config = await fetchConfig();
 			if (!config?.enabled) {
+				clearWatchdog();
 				setError(t('video.webrtcPlayer.notAvailable'));
+				onStateChangeRef.current?.('failed');
 				return;
 			}
 
-			// Create peer connection
 			const pc = new RTCPeerConnection({
 				iceServers: config.iceServers,
 			});
 			peerConnectionRef.current = pc;
 
-			// Handle incoming tracks
+			const mediaStream = new MediaStream();
+			remoteStreamRef.current = mediaStream;
+			if (videoRef.current && videoRef.current.srcObject !== mediaStream) {
+				videoRef.current.srcObject = mediaStream;
+			}
+
 			pc.ontrack = event => {
-				if (videoRef.current && event.streams[0]) {
-					videoRef.current.srcObject = event.streams[0];
+				if (!mountedRef.current) {
+					return;
+				}
+				const target = remoteStreamRef.current;
+				if (target && !target.getTrackById(event.track.id)) {
+					target.addTrack(event.track);
+				}
+				const videoEl = videoRef.current;
+				if (videoEl && event.track.kind === 'video') {
+					videoEl.playsInline = true;
+					void playWithFallback(videoEl, () => setNeedsUnmute(true));
 				}
 			};
 
-			// Handle connection state changes
 			pc.onconnectionstatechange = () => {
 				const state = pc.connectionState;
 				setConnectionState(state);
-				onStateChangeRef.current?.(state);
-
+				if (state === 'connected') {
+					clearWatchdog();
+					onStateChangeRef.current?.(state);
+					return;
+				}
 				if (state === 'failed' || state === 'disconnected') {
+					reporterRef.current?.recordError(1);
 					setError(t('video.webrtcPlayer.disconnectedRetrying'));
+					if (state === 'failed') {
+						clearWatchdog();
+						onStateChangeRef.current?.(state);
+						return;
+					}
 					if (retryTimerRef.current) {
 						clearTimeout(retryTimerRef.current);
 					}
@@ -153,7 +223,6 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 				}
 			};
 
-			// Handle ICE candidates
 			pc.onicecandidate = async event => {
 				if (event.candidate && viewerIdRef.current) {
 					try {
@@ -173,28 +242,27 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 				}
 			};
 
-			// Add transceivers for receiving video and audio
 			pc.addTransceiver('video', { direction: 'recvonly' });
 			pc.addTransceiver('audio', { direction: 'recvonly' });
 
-			// Create offer
 			const offer = await pc.createOffer();
 			await pc.setLocalDescription(offer);
 
-			// Wait for ICE gathering to complete
+			// Cap ICE gathering wait since trickle ICE candidates are sent as they arrive.
 			await new Promise<void>(resolve => {
 				if (pc.iceGatheringState === 'complete') {
 					resolve();
-				} else {
-					pc.onicegatheringstatechange = () => {
-						if (pc.iceGatheringState === 'complete') {
-							resolve();
-						}
-					};
+					return;
 				}
+				const timeout = setTimeout(resolve, ICE_GATHER_TIMEOUT_MS);
+				pc.onicegatheringstatechange = () => {
+					if (pc.iceGatheringState === 'complete') {
+						clearTimeout(timeout);
+						resolve();
+					}
+				};
 			});
 
-			// Send offer to server
 			const response = await fetch(withAccessToken(`${serverUrl}/api/webrtc/offer`), {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
@@ -211,39 +279,48 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 			const data = await response.json();
 			viewerIdRef.current = data.viewerId;
 
-			// Set remote description (answer from server)
 			await pc.setRemoteDescription(
 				new RTCSessionDescription({
 					type: 'answer',
 					sdp: data.sdp,
 				}),
 			);
-
-			setConnectionState('connecting');
 		} catch (err) {
 			console.error('WebRTC connection error:', err);
+			reporterRef.current?.recordError(1);
 			setError(err instanceof Error ? err.message : t('video.webrtcPlayer.connectionFailed'));
 			disconnect();
+			onStateChangeRef.current?.('failed');
 		} finally {
 			isConnectingRef.current = false;
 		}
-	}, [serverUrl, online, disconnect]);
+	}, [serverUrl, online, disconnect, t]);
 
 	useEffect(() => {
+		let cancelled = false;
 		if (online) {
-			connect();
+			void import('../metrics/playbackReporter')
+				.then(({ createPlaybackReporter }) => {
+					if (cancelled) {
+						return;
+					}
+					reporterRef.current = createPlaybackReporter('webrtc');
+				})
+				.catch(() => {});
+			void connect();
 		} else {
 			disconnect();
 		}
 
 		return () => {
+			cancelled = true;
+			reporterRef.current?.destroy();
+			reporterRef.current = null;
 			disconnect();
 		};
 	}, [online, connect, disconnect]);
 
-	// Share the volume/mute state with the HLS player via the same
-	// localStorage key so switching between normal and low-latency playback
-	// keeps the audio level (0 doubles as muted, matching the HLS player).
+	// Share volume/mute state with OwncastPlayer via localStorage.
 	useEffect(() => {
 		const v = videoRef.current;
 		if (!v) {
@@ -256,17 +333,19 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 		}
 		const persist = () => {
 			setLocalStorage(PLAYER_VOLUME, v.muted ? 0 : v.volume);
+			if (!v.muted) {
+				setNeedsUnmute(false);
+			}
 		};
 		v.addEventListener('volumechange', persist);
 		return () => v.removeEventListener('volumechange', persist);
 	}, []);
 
-	// Track true mount/unmount so a pending reconnect timer never fires (or
-	// updates state) after the player is swapped out, e.g. on HLS fallback.
 	useEffect(() => {
 		mountedRef.current = true;
 		return () => {
 			mountedRef.current = false;
+			clearWatchdog();
 			if (retryTimerRef.current) {
 				clearTimeout(retryTimerRef.current);
 				retryTimerRef.current = null;
@@ -274,8 +353,6 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 		};
 	}, []);
 
-	// Report this viewer to the server-side counter while media is flowing,
-	// exactly like the HLS player does during playback.
 	useEffect(() => {
 		if (connectionState === 'connected') {
 			ping.start();
@@ -285,12 +362,11 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 		return () => ping.stop();
 	}, [connectionState]);
 
-	// Poll getStats() while connected so the badge can show the actual
-	// resolution and frame rate being received (WebRTC has no HLS-style
-	// quality menu to surface this otherwise).
+	// Poll getStats() every 2s for settings stream info & playback telemetry.
 	useEffect(() => {
 		if (connectionState !== 'connected') {
 			setVideoStats(null);
+			lastSampleRef.current = null;
 			return undefined;
 		}
 		const timer = setInterval(async () => {
@@ -298,50 +374,75 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 			if (!pc) return;
 			try {
 				const stats = await pc.getStats();
+				let width = 0;
 				let height = 0;
 				let fps = 0;
 				let rttSec = 0;
 				let bufferSec = 0;
+				let bitrateKbps: number | undefined;
+				let latencyMs = 0;
 				stats.forEach(report => {
 					const s = report as InboundVideoStats & {
 						nominated?: boolean;
 						currentRoundTripTime?: number;
-						jitterBufferDelay?: number;
-						jitterBufferEmittedCount?: number;
 					};
 					if (s.type === 'candidate-pair' && s.nominated && s.currentRoundTripTime) {
 						rttSec = s.currentRoundTripTime;
 					}
 					if (s.type === 'inbound-rtp' && s.kind === 'video') {
 						if (s.frameHeight) {
+							width = s.frameWidth || 0;
 							height = s.frameHeight;
 							fps = Math.round(s.framesPerSecond || 0);
 						}
-						// Average jitter-buffer delay since the previous sample: the
-						// dominant client-side latency component for WebRTC.
-						if (
-							typeof s.jitterBufferDelay === 'number' &&
-							typeof s.jitterBufferEmittedCount === 'number'
-						) {
-							const prev = lastJitterRef.current;
-							if (prev && s.jitterBufferEmittedCount > prev.count) {
-								bufferSec =
-									(s.jitterBufferDelay - prev.delay) / (s.jitterBufferEmittedCount - prev.count);
+						const prev = lastSampleRef.current;
+						const ssrcChanged = prev && s.ssrc !== undefined && prev.ssrc !== undefined && s.ssrc !== prev.ssrc;
+						const bytes = typeof s.bytesReceived === 'number' ? s.bytesReceived : 0;
+						const ts = typeof s.timestamp === 'number' ? s.timestamp : performance.now();
+						const jDelay = typeof s.jitterBufferDelay === 'number' ? s.jitterBufferDelay : 0;
+						const jCount = typeof s.jitterBufferEmittedCount === 'number' ? s.jitterBufferEmittedCount : 0;
+						const freezes = typeof s.freezeCount === 'number' ? s.freezeCount : 0;
+
+						if (prev && !ssrcChanged) {
+							const dtMs = ts - prev.ts;
+							const dBytes = bytes - prev.bytes;
+							if (dtMs > 0 && dBytes >= 0) {
+								bitrateKbps = ((dBytes * 8) / dtMs);
+								reporterRef.current?.recordBandwidth(bitrateKbps);
 							}
-							lastJitterRef.current = {
-								delay: s.jitterBufferDelay,
-								count: s.jitterBufferEmittedCount,
-							};
+							if (jCount > prev.jitterCount) {
+								bufferSec = (jDelay - prev.jitterDelay) / (jCount - prev.jitterCount);
+							}
+							const dFreezes = freezes - prev.freezes;
+							if (dFreezes > 0) {
+								reporterRef.current?.recordError(dFreezes);
+							}
 						}
+						lastSampleRef.current = {
+							ssrc: s.ssrc,
+							bytes,
+							ts,
+							jitterDelay: jDelay,
+							jitterCount: jCount,
+							freezes,
+						};
 					}
 				});
+
+				if (bufferSec > 0 || rttSec > 0) {
+					const estSec = rttSec / 2 + bufferSec;
+					latencyMs = Math.round(estSec * 1000);
+					reporterRef.current?.recordLatency(estSec);
+				}
 				if (height) {
-					// Estimated playback latency: network half-RTT plus the receive
-					// jitter buffer. Encode/packetize time on the server is not
-					// visible to the client, so this is a floor — still far more
-					// honest than a fixed label.
-					const latencyMs = bufferSec > 0 ? Math.round((rttSec / 2 + bufferSec) * 1000) : 0;
-					setVideoStats({ height, fps, latencyMs });
+					setVideoStats({
+						width,
+						height,
+						fps,
+						bitrateKbps,
+						latencyMs,
+						rttMs: rttSec > 0 ? Math.round(rttSec * 1000) : undefined,
+					});
 				}
 			} catch {
 				// Stats are informational only.
@@ -352,62 +453,86 @@ export const WebRTCPlayer: FC<WebRTCPlayerProps> = ({
 
 	const handleRetry = () => {
 		disconnect();
-		setTimeout(() => connect(), 500);
+		setTimeout(() => {
+			void connect();
+		}, 500);
 	};
 
-	// e.g. "1秒以下 · 1080p60" once stats are known.
-	const measuredLatency =
-		videoStats?.latencyMs && videoStats.latencyMs > 0
-			? `${(videoStats.latencyMs / 1000).toFixed(2)}s`
-			: t('video.webrtcPlayer.latency');
-	const latencyLabel = videoStats
-		? `${measuredLatency} · ${videoStats.height}p${videoStats.fps || ''}`
-		: t('video.webrtcPlayer.latency');
+	const streamInfoLines: { label: string; value: string }[] = [
+		{ label: 'Protocol', value: 'WebRTC' },
+		{
+			label: 'Status',
+			value: connectionState === 'connected' ? t('chat.connected') : connectionState,
+		},
+		...(videoStats?.height
+			? [
+					{
+						label: 'Resolution',
+						value: `${videoStats.height}p${videoStats.fps ? ` · ${videoStats.fps} fps` : ''}`,
+					},
+				]
+			: []),
+		...(videoStats?.bitrateKbps && videoStats.bitrateKbps > 0
+			? [
+					{
+						label: 'Bitrate',
+						value:
+							videoStats.bitrateKbps >= 1000
+								? `${(videoStats.bitrateKbps / 1000).toFixed(2)} Mbps`
+								: `${Math.round(videoStats.bitrateKbps)} kbps`,
+					},
+				]
+			: []),
+		...(videoStats?.latencyMs && videoStats.latencyMs > 0
+			? [
+					{
+						label: 'Est. Latency',
+						value: `${(videoStats.latencyMs / 1000).toFixed(2)}s`,
+					},
+				]
+			: videoStats?.rttMs
+				? [{ label: 'RTT', value: `${videoStats.rttMs} ms` }]
+				: []),
+	];
 
 	return (
 		<div className={classNames(styles.container, className)}>
-			<video ref={videoRef} className={styles.video} autoPlay playsInline muted={false} />
-			<PlayerChrome videoRef={videoRef} isLive />
+			<video
+				ref={videoRef}
+				className={styles.video}
+				autoPlay
+				playsInline
+				muted={false}
+				onPlaying={() => reporterRef.current?.setPaused(false)}
+				onPause={() => reporterRef.current?.setPaused(true)}
+			/>
+			{/* Identical PlayerChrome as OwncastPlayer: no floating ProtocolBadge,
+			    stream metadata lives inside the gear menu. */}
+			<PlayerChrome videoRef={videoRef} isLive streamInfo={streamInfoLines} />
+
+			{needsUnmute && connectionState === 'connected' && (
+				<button type="button" className={styles.unmuteHint} onClick={enableSound}>
+					🔇 {t('video.tapForSound')}
+				</button>
+			)}
 
 			{error && (
 				<div className={styles.errorOverlay}>
 					<div className={styles.errorMessage}>
 						<span>{error}</span>
-						<button onClick={handleRetry} className={styles.retryButton}>
+						<button type="button" onClick={handleRetry} className={styles.retryButton}>
 							{t('video.webrtcPlayer.retry')}
 						</button>
 					</div>
 				</div>
 			)}
 
-			{connectionState === 'connecting' && (
+			{connectionState === 'connecting' && !error && (
 				<div className={styles.connectingOverlay}>
 					<div className={styles.spinner} />
 					<span>{t('video.webrtcPlayer.connecting')}</span>
 				</div>
 			)}
-
-			{/* Shared ProtocolBadge so the WebRTC badge matches the HLS/LL-HLS one;
-			    only the connection-state dot is WebRTC-specific. */}
-			<ProtocolBadge
-				protocol={{
-					activeProtocol: 'webrtc',
-					expectedLatency: latencyLabel,
-					hlsEnabled: false,
-					llhlsEnabled: false,
-					webrtcEnabled: true,
-				}}
-				indicator={
-					<span
-						className={classNames(styles.statusIndicator, {
-							[styles.connected]: connectionState === 'connected',
-							[styles.connecting]: connectionState === 'connecting',
-							[styles.disconnected]:
-								connectionState === 'disconnected' || connectionState === 'failed',
-						})}
-					/>
-				}
-			/>
 		</div>
 	);
 };

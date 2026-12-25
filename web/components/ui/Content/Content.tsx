@@ -150,7 +150,9 @@ export const Content: FC = () => {
 	const hasArchives = hasPublicArchivesFlag && archives.length > 0;
 
 	const [lowLatencyMode, setLowLatencyMode] = useState(false);
+	const [webrtcFallbackNotice, setWebrtcFallbackNotice] = useState<string | null>(null);
 	const webRTCAvailable = !!serverStatus.protocol?.webrtcEnabled;
+	const hlsModeLabel = serverStatus.protocol?.llhlsEnabled ? 'LL-HLS' : 'HLS';
 	const dvrAvailable = !!serverStatus.dvrAvailable;
 	const online = useIsOnline();
 	const isChatAvailable = useIsChatAvailable();
@@ -336,17 +338,48 @@ export const Content: FC = () => {
 		/>
 	);
 
-	// Placed in-flow inside Statusbar so it is never obscured by the sticky
-	// mobile video player or overlaid onto the video frame.
+	// Equal-width segmented playback mode switcher rendered in-flow inside Statusbar
+	// (pure HTML/CSS — zero antd dependency — to respect the 175 KB gz viewer budget).
+	const selectPlaybackMode = (mode: 'hls' | 'webrtc') => {
+		if (mode === 'webrtc' && !lowLatencyMode) {
+			setWebrtcFallbackNotice(null);
+			setLowLatencyMode(true);
+		} else if (mode === 'hls' && lowLatencyMode) {
+			setWebrtcFallbackNotice(null);
+			setLowLatencyMode(false);
+		}
+	};
+
 	const lowLatencySwitch = webRTCAvailable ? (
-		<button
-			type="button"
-			className={classnames(primStyles.nativeBtn, lowLatencyMode && primStyles.nativeBtnPrimary)}
-			style={{ minHeight: 28, padding: '3px 10px', fontSize: '0.8rem' }}
-			onClick={() => setLowLatencyMode(v => !v)}
-		>
-			{lowLatencyMode ? t('video.lowLatencyToggle.disable') : t('video.lowLatencyToggle.enable')}
-		</button>
+		<div className={styles.modeSwitchWrap}>
+			<div
+				className={primStyles.modeSwitch}
+				role="group"
+				aria-label={t('video.lowLatencyToggle.label')}
+			>
+				<button
+					type="button"
+					className={primStyles.modeSwitchBtn}
+					aria-pressed={!lowLatencyMode}
+					onClick={() => selectPlaybackMode('hls')}
+				>
+					{hlsModeLabel}
+				</button>
+				<button
+					type="button"
+					className={primStyles.modeSwitchBtn}
+					aria-pressed={lowLatencyMode}
+					onClick={() => selectPlaybackMode('webrtc')}
+				>
+					WebRTC
+				</button>
+			</div>
+			{webrtcFallbackNotice && (
+				<span className={primStyles.srOnly} role="status" aria-live="polite">
+					{webrtcFallbackNotice}
+				</span>
+			)}
+		</div>
 	) : null;
 
 	return (
@@ -370,6 +403,9 @@ export const Content: FC = () => {
 									onConnectionStateChange={state => {
 										if (state === 'failed') {
 											setLowLatencyMode(false);
+											setWebrtcFallbackNotice(
+												t('video.lowLatencyToggle.fallbackNotice', { protocol: hlsModeLabel }),
+											);
 										}
 									}}
 								/>

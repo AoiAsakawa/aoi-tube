@@ -8,7 +8,7 @@
 	outline: none;
 
 	&:focus-visible {
-		box-shadow: inset 0 0 0 2px var(--color-panel-link, #a594ff);
+		box-shadow: inset 0 0 0 2px var(--color-panel-link, #7fb5ff);
 	}
 
 	&.hidden {
@@ -119,7 +119,7 @@
 	outline: none;
 
 	&:focus-visible .progressTrack {
-		outline: 2px solid var(--color-panel-link, #a594ff);
+		outline: 2px solid var(--color-panel-link, #7fb5ff);
 		outline-offset: 2px;
 	}
 }

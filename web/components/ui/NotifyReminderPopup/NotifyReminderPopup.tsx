@@ -48,7 +48,7 @@ export const NotifyReminderPopup: FC<NotifyReminderPopupProps> = ({
 						minWidth: 230,
 						padding: '10px 28px 10px 12px',
 						borderRadius: 8,
-						background: 'var(--theme-color-components-primary-button-background, #6544e9)',
+						background: 'var(--theme-color-components-primary-button-background, #2164ce)',
 						color: '#ffffff',
 						fontSize: 13,
 						lineHeight: 1.4,

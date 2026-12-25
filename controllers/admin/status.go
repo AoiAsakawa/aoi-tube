@@ -29,6 +29,7 @@ func Status(w http.ResponseWriter, r *http.Request) {
 		SessionPeakViewerCount: status.SessionMaxViewerCount,
 		VersionNumber:          status.VersionNumber,
 		StreamTitle:            data.GetStreamTitle(),
+		SilentMode:             data.GetSilentStreamMode(),
 		Encoder:                transcoder.GetEncoderLoad(),
 	}
 
@@ -49,6 +50,7 @@ type adminStatusResponse struct {
 	OverallPeakViewerCount int                          `json:"overallPeakViewerCount"`
 	SessionPeakViewerCount int                          `json:"sessionPeakViewerCount"`
 	StreamTitle            string                       `json:"streamTitle"`
+	SilentMode             bool                         `json:"silentMode"`
 	Health                 *models.StreamHealthOverview `json:"health"`
 	VersionNumber          string                       `json:"versionNumber"`
 	// Encoder says whether the live transcode keeps up with real time.

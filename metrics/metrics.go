@@ -11,7 +11,7 @@ import (
 
 // How often we poll for updates.
 const hardwareMetricsPollingInterval = 2 * time.Minute
-const playbackMetricsPollingInterval = 2 * time.Minute
+const playbackMetricsPollingInterval = 15 * time.Second
 
 const (
 	// How often we poll for updates.

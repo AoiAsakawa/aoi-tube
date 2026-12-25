@@ -136,6 +136,16 @@ export function StreamProtocolSection() {
 	const saveConfig = async () => {
 		if (!config) return;
 
+		if (
+			!config.hlsEnabled &&
+			!config.llhlsEnabled &&
+			!config.webrtcEnabled &&
+			!config.externalStreamEnabled
+		) {
+			message.error(t('admin.sections.streamProtocol.atLeastOneRequired'));
+			return;
+		}
+
 		if (!validateIceServers(config.webrtcIceServers)) {
 			message.error(t('admin.sections.streamProtocol.iceServersInvalid'));
 			return;
@@ -270,91 +280,133 @@ export function StreamProtocolSection() {
 				style={{ marginBottom: 24 }}
 			/>
 
-			<Row gutter={[24, 24]}>
-				{/* Standard HLS settings */}
-				<Col xs={24} lg={8}>
-					<Card
-						title={
-							<Space>
-								<VideoCameraOutlined />
-								<span>{t('admin.sections.streamProtocol.standardHls')}</span>
-							</Space>
-						}
-					>
-						<Space direction="vertical" style={{ width: '100%' }}>
-							<div
-								style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-							>
-								<Text>{t('admin.sections.streamProtocol.enabledLabel')}</Text>
-								<Switch
-									checked={config.hlsEnabled}
-									onChange={checked => updateConfig('hlsEnabled', checked)}
-								/>
-							</div>
-							<Text type="secondary" style={{ fontSize: 12 }}>
-								{t('admin.sections.streamProtocol.standardHlsDescription')}
-							</Text>
-						</Space>
-					</Card>
-				</Col>
-
-				{/* LL-HLS settings */}
-				<Col xs={24} lg={8}>
-					<Card
-						title={
-							<Space>
-								<ThunderboltOutlined />
-								<span>LL-HLS (Low-Latency)</span>
-								<Tag color="blue">{t('admin.sections.streamProtocol.experimentalTag')}</Tag>
-							</Space>
-						}
-					>
-						<Space direction="vertical" style={{ width: '100%' }}>
-							<div
-								style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-							>
-								<Text>{t('admin.sections.streamProtocol.enabledLabel')}</Text>
-								<Switch
-									checked={config.llhlsEnabled}
-									onChange={checked => updateConfig('llhlsEnabled', checked)}
-								/>
-							</div>
-
-							{config.llhlsEnabled && (
-								<>
-									<Divider style={{ margin: '12px 0' }} />
-									<Text>{t('admin.sections.streamProtocol.latencyLevel')}</Text>
-									<Slider
-										min={0}
-										max={4}
-										value={config.llhlsLatencyLevel}
-										onChange={value => updateConfig('llhlsLatencyLevel', value)}
-										marks={{
-											0: t('admin.sections.streamProtocol.marks.lowest'),
-											1: t('admin.sections.streamProtocol.marks.low'),
-											2: t('admin.sections.streamProtocol.marks.medium'),
-											3: t('admin.sections.streamProtocol.marks.standard'),
-											4: t('admin.sections.streamProtocol.marks.reliable'),
-										}}
+			<Row gutter={[16, 16]}>
+				{/* Left column: Standard HLS, LL-HLS, and External source */}
+				<Col xs={24} lg={12}>
+					<Space direction="vertical" size={16} style={{ width: '100%' }}>
+						<Card
+							title={
+								<Space>
+									<VideoCameraOutlined />
+									<span>{t('admin.sections.streamProtocol.standardHls')}</span>
+								</Space>
+							}
+						>
+							<Space direction="vertical" style={{ width: '100%' }}>
+								<div
+									style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+								>
+									<Text>{t('admin.sections.streamProtocol.enabledLabel')}</Text>
+									<Switch
+										checked={config.hlsEnabled}
+										onChange={checked => updateConfig('hlsEnabled', checked)}
 									/>
-									{latencyLevels[config.llhlsLatencyLevel] && (
-										<Text type="secondary" style={{ fontSize: 12 }}>
-											{latencyLevels[config.llhlsLatencyLevel].description}
-										</Text>
-									)}
-								</>
-							)}
+								</div>
+								<Text type="secondary" style={{ fontSize: 12 }}>
+									{t('admin.sections.streamProtocol.standardHlsDescription')}
+								</Text>
+							</Space>
+						</Card>
 
-							<Text type="secondary" style={{ fontSize: 12 }}>
-								{t('admin.sections.streamProtocol.llhlsDescription')}
-							</Text>
-						</Space>
-					</Card>
+						<Card
+							title={
+								<Space>
+									<ThunderboltOutlined />
+									<span>LL-HLS (Low-Latency)</span>
+									<Tag color="blue">{t('admin.sections.streamProtocol.experimentalTag')}</Tag>
+								</Space>
+							}
+						>
+							<Space direction="vertical" style={{ width: '100%' }}>
+								<div
+									style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+								>
+									<Text>{t('admin.sections.streamProtocol.enabledLabel')}</Text>
+									<Switch
+										checked={config.llhlsEnabled}
+										onChange={checked => updateConfig('llhlsEnabled', checked)}
+									/>
+								</div>
+
+								{config.llhlsEnabled && (
+									<>
+										<Divider style={{ margin: '12px 0' }} />
+										<Text>{t('admin.sections.streamProtocol.latencyLevel')}</Text>
+										<div className="llhls-slider-wrap">
+											<Slider
+												min={0}
+												max={4}
+												value={config.llhlsLatencyLevel}
+												onChange={value => updateConfig('llhlsLatencyLevel', value)}
+												marks={{
+													0: t('admin.sections.streamProtocol.marks.lowest'),
+													1: t('admin.sections.streamProtocol.marks.low'),
+													2: t('admin.sections.streamProtocol.marks.medium'),
+													3: t('admin.sections.streamProtocol.marks.standard'),
+													4: t('admin.sections.streamProtocol.marks.reliable'),
+												}}
+											/>
+										</div>
+										{latencyLevels[config.llhlsLatencyLevel] && (
+											<Text type="secondary" style={{ fontSize: 12 }}>
+												{latencyLevels[config.llhlsLatencyLevel].description}
+											</Text>
+										)}
+									</>
+								)}
+
+								<Text type="secondary" style={{ fontSize: 12 }}>
+									{t('admin.sections.streamProtocol.llhlsDescription')}
+								</Text>
+							</Space>
+						</Card>
+
+						<Card
+							title={
+								<Space>
+									<GlobalOutlined />
+									<span>{t('admin.sections.streamProtocol.external.title')}</span>
+								</Space>
+							}
+						>
+							<Space direction="vertical" style={{ width: '100%' }}>
+								<div
+									style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+								>
+									<Text>{t('admin.sections.streamProtocol.external.enable')}</Text>
+									<Switch
+										checked={config.externalStreamEnabled}
+										onChange={checked => updateConfig('externalStreamEnabled', checked)}
+									/>
+								</div>
+
+								{config.externalStreamEnabled && (
+									<>
+										<Divider style={{ margin: '12px 0' }} />
+										<Text>{t('admin.sections.streamProtocol.external.url')}</Text>
+										<Input
+											value={config.externalStreamUrl}
+											onChange={e => updateConfig('externalStreamUrl', e.target.value)}
+											placeholder="https://xxxx.playback.live-video.net/.../playlist.m3u8"
+										/>
+										<Text type="warning" style={{ fontSize: 12 }}>
+											{t('admin.sections.streamProtocol.external.gatingWarning')}
+										</Text>
+									</>
+								)}
+
+								<Text type="secondary" style={{ fontSize: 12 }}>
+									{t('admin.sections.streamProtocol.external.description')}
+								</Text>
+							</Space>
+						</Card>
+					</Space>
 				</Col>
 
-				{/* WebRTC settings */}
-				<Col xs={24} lg={8}>
+				{/* Right column: WebRTC settings + integrated live statistics */}
+				<Col xs={24} lg={12}>
 					<Card
+						style={{ height: '100%' }}
 						title={
 							<Space>
 								<GlobalOutlined />
@@ -428,123 +480,73 @@ export function StreamProtocolSection() {
 							<Text type="secondary" style={{ fontSize: 12 }}>
 								{t('admin.sections.streamProtocol.webrtcDescription')}
 							</Text>
-						</Space>
-					</Card>
-				</Col>
 
-				{/* External stream source (AWS IVS / IVS-compatible / self-hosted node) */}
-				<Col xs={24} lg={8}>
-					<Card
-						title={
-							<Space>
-								<GlobalOutlined />
-								<span>{t('admin.sections.streamProtocol.external.title')}</span>
-							</Space>
-						}
-					>
-						<Space direction="vertical" style={{ width: '100%' }}>
-							<div
-								style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-							>
-								<Text>{t('admin.sections.streamProtocol.external.enable')}</Text>
-								<Switch
-									checked={config.externalStreamEnabled}
-									onChange={checked => updateConfig('externalStreamEnabled', checked)}
-								/>
-							</div>
-
-							{config.externalStreamEnabled && (
+							{config.webrtcEnabled && webrtcStats && (
 								<>
 									<Divider style={{ margin: '12px 0' }} />
-									<Text>{t('admin.sections.streamProtocol.external.url')}</Text>
-									<Input
-										value={config.externalStreamUrl}
-										onChange={e => updateConfig('externalStreamUrl', e.target.value)}
-										placeholder="https://xxxx.playback.live-video.net/.../playlist.m3u8"
-									/>
-									<Text type="warning" style={{ fontSize: 12 }}>
-										{t('admin.sections.streamProtocol.external.gatingWarning')}
-									</Text>
+									<Space style={{ marginBottom: 4 }}>
+										<SettingOutlined />
+										<Text strong>{t('admin.sections.streamProtocol.webrtcStats')}</Text>
+									</Space>
+									<Row gutter={16}>
+										<Col span={12}>
+											<Statistic
+												title={t('admin.sections.streamProtocol.currentViewers')}
+												value={webrtcStats.viewerCount}
+												suffix={`/ ${webrtcStats.maxViewers || '∞'}`}
+											/>
+										</Col>
+										<Col span={12}>
+											<Statistic
+												title={t('admin.sections.streamProtocol.status')}
+												valueRender={() => (
+													<Tag color={webrtcStats.enabled ? 'green' : 'default'}>
+														{webrtcStats.enabled
+															? t('admin.sections.streamProtocol.statusEnabled')
+															: t('admin.sections.streamProtocol.statusDisabled')}
+													</Tag>
+												)}
+											/>
+										</Col>
+									</Row>
+
+									{webrtcStats.viewers.length > 0 && (
+										<>
+											<div
+												style={{
+													display: 'flex',
+													justifyContent: 'space-between',
+													alignItems: 'center',
+													marginTop: 8,
+												}}
+											>
+												<Text strong>{t('admin.sections.streamProtocol.connectedViewers')}</Text>
+												<Button
+													danger
+													size="small"
+													icon={<DisconnectOutlined />}
+													onClick={disconnectAllViewers}
+												>
+													{t('admin.sections.streamProtocol.disconnectAll')}
+												</Button>
+											</div>
+											<Table
+												dataSource={webrtcStats.viewers}
+												columns={webrtcViewerColumns}
+												rowKey="id"
+												size="small"
+												pagination={false}
+												scroll={{ y: 200 }}
+											/>
+										</>
+									)}
 								</>
 							)}
-
-							<Text type="secondary" style={{ fontSize: 12 }}>
-								{t('admin.sections.streamProtocol.external.description')}
-							</Text>
 						</Space>
 					</Card>
 				</Col>
 
-				{/* WebRTC live statistics (runtime monitoring, no LL-HLS equivalent) */}
-				{config.webrtcEnabled && webrtcStats && (
-					<Col xs={24}>
-						<Card
-							title={
-								<Space>
-									<SettingOutlined />
-									<span>{t('admin.sections.streamProtocol.webrtcStats')}</span>
-								</Space>
-							}
-						>
-							<Space direction="vertical" style={{ width: '100%' }}>
-								<Row gutter={16}>
-									<Col span={12}>
-										<Statistic
-											title={t('admin.sections.streamProtocol.currentViewers')}
-											value={webrtcStats.viewerCount}
-											suffix={`/ ${webrtcStats.maxViewers || '∞'}`}
-										/>
-									</Col>
-									<Col span={12}>
-										<Statistic
-											title={t('admin.sections.streamProtocol.status')}
-											valueRender={() => (
-												<Tag color={webrtcStats.enabled ? 'green' : 'default'}>
-													{webrtcStats.enabled
-														? t('admin.sections.streamProtocol.statusEnabled')
-														: t('admin.sections.streamProtocol.statusDisabled')}
-												</Tag>
-											)}
-										/>
-									</Col>
-								</Row>
-
-								{webrtcStats.viewers.length > 0 && (
-									<>
-										<div
-											style={{
-												display: 'flex',
-												justifyContent: 'space-between',
-												alignItems: 'center',
-												marginTop: 16,
-											}}
-										>
-											<Text strong>{t('admin.sections.streamProtocol.connectedViewers')}</Text>
-											<Button
-												danger
-												size="small"
-												icon={<DisconnectOutlined />}
-												onClick={disconnectAllViewers}
-											>
-												{t('admin.sections.streamProtocol.disconnectAll')}
-											</Button>
-										</div>
-										<Table
-											dataSource={webrtcStats.viewers}
-											columns={webrtcViewerColumns}
-											rowKey="id"
-											size="small"
-											pagination={false}
-											scroll={{ y: 200 }}
-										/>
-									</>
-								)}
-							</Space>
-						</Card>
-					</Col>
-				)}
-
-				{/* Save button */}
+				{/* Save bar */}
 				<Col xs={24}>
 					<Space>
 						<Button type="primary" onClick={saveConfig} loading={saving}>

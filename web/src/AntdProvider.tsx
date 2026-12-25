@@ -35,17 +35,22 @@ const antdLightTheme = {
 	components: {
 		Layout: {
 			headerBg: '#ffffff',
-			siderBg: '#0d1526',
+			siderBg: '#ffffff',
 			bodyBg: '#f4f7fc',
 		},
 		Menu: {
-			darkItemBg: '#0d1526',
-			darkSubMenuItemBg: '#080e1a',
-			darkItemSelectedBg: '#2164ce',
-			darkItemColor: '#c9d6ec',
-			darkItemHoverBg: '#17243b',
+			itemBg: 'transparent',
+			subMenuItemBg: 'transparent',
+			itemColor: '#334155',
+			itemHoverBg: '#eff5ff',
+			itemHoverColor: '#0f1b33',
+			itemSelectedBg: '#e8f0ff',
+			itemSelectedColor: '#1d4ed8',
 			itemBorderRadius: 8,
-			itemMarginInline: 8,
+			itemHeight: 38,
+			itemMarginInline: 0,
+			groupTitleColor: '#64748b',
+			groupTitleFontSize: 11,
 		},
 		Button: {
 			primaryColor: '#ffffff',
@@ -80,7 +85,7 @@ const antdDarkTheme = {
 	components: {
 		Layout: {
 			headerBg: '#111b2e',
-			siderBg: '#0d1526',
+			siderBg: '#111b2e',
 			bodyBg: '#0b1120',
 		},
 		Modal: {
@@ -89,13 +94,18 @@ const antdDarkTheme = {
 			footerBg: '#111b2e',
 		},
 		Menu: {
-			darkItemBg: '#0d1526',
-			darkSubMenuItemBg: '#080e1a',
-			darkItemSelectedBg: '#2164ce',
-			darkItemColor: '#c9d6ec',
-			darkItemHoverBg: '#17243b',
+			itemBg: 'transparent',
+			subMenuItemBg: 'transparent',
+			itemColor: '#c9d6ec',
+			itemHoverBg: 'rgba(127, 181, 255, 0.08)',
+			itemHoverColor: '#f1f5ff',
+			itemSelectedBg: 'rgba(33, 100, 206, 0.22)',
+			itemSelectedColor: '#7fb5ff',
 			itemBorderRadius: 8,
-			itemMarginInline: 8,
+			itemHeight: 38,
+			itemMarginInline: 0,
+			groupTitleColor: '#8ca0bf',
+			groupTitleFontSize: 11,
 		},
 		Button: {
 			primaryColor: '#ffffff',

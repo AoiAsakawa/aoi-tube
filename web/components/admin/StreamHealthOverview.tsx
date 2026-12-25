@@ -2,9 +2,8 @@ import { Alert, Button, Card, Col, Row, Statistic, theme, Typography } from 'ant
 import dynamic from '@components/compat/dynamic';
 import Link from '@components/compat/Link';
 import React, { FC, useContext } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ServerStatusContext } from '../../utils/server-status-context';
-
-// Lazy loaded components
 
 const CheckCircleOutlined = dynamic(() => import('@ant-design/icons/CheckCircleOutlined'), {
 	ssr: false,
@@ -24,6 +23,7 @@ export type StreamHealthOverviewProps = {
 export const StreamHealthOverview: FC<StreamHealthOverviewProps> = ({
 	showTroubleshootButton = true,
 }) => {
+	const { t } = useTranslation();
 	const serverStatusData = useContext(ServerStatusContext);
 	const { token } = theme.useToken();
 	const { health } = serverStatusData;
@@ -33,66 +33,65 @@ export const StreamHealthOverview: FC<StreamHealthOverviewProps> = ({
 
 	const { healthy, healthPercentage, message, representation } = health;
 	let color = token.colorSuccess;
-	let icon: 'success' | 'info' | 'warning' | 'error' = 'info';
+	let alertType: 'success' | 'info' | 'warning' | 'error' = 'info';
 	if (healthPercentage < 30) {
-		color = token.colorWarning;
-		icon = 'error';
-	} else if (healthPercentage < 80) {
 		color = token.colorError;
-		icon = 'error';
+		alertType = 'error';
+	} else if (healthPercentage < 80) {
+		color = token.colorWarning;
+		alertType = 'warning';
 	}
 
 	return (
-		<div>
-			<Card type="inner">
-				<Row gutter={8}>
-					<Col span={12}>
+		<div style={{ marginTop: 12 }}>
+			<Card type="inner" size="small">
+				<Row gutter={[16, 12]} align="middle">
+					<Col xs={12} sm={12}>
 						<Statistic
-							title="Healthy Stream"
-							value={healthy ? 'Yes' : 'No'}
+							title={t('admin.pages.streamHealth.overview.healthyTitle')}
+							value={
+								healthy
+									? t('admin.pages.streamHealth.overview.yes')
+									: t('admin.pages.streamHealth.overview.no')
+							}
 							valueStyle={{ color }}
 							prefix={healthy ? <CheckCircleOutlined /> : <ExclamationCircleOutlined />}
 						/>
 					</Col>
-					<Col span={12}>
+					<Col xs={12} sm={12}>
 						<Statistic
-							title="Playback Health"
+							title={t('admin.pages.streamHealth.overview.scoreTitle')}
 							value={healthPercentage}
 							valueStyle={{ color }}
 							suffix="%"
 						/>
 					</Col>
 				</Row>
-				<Row style={{ display: representation < 100 && representation !== 0 ? 'grid' : 'none' }}>
+				{representation > 0 && representation < 100 && (
 					<Typography.Text
 						type="secondary"
-						style={{ textAlign: 'center', fontSize: '0.7em', opacity: '0.3' }}
+						style={{ display: 'block', marginTop: 8, fontSize: '0.78rem' }}
 					>
-						Stream health represents {representation}% of all known players. Other player status is
-						unknown.
+						{t('admin.pages.streamHealth.overview.representation', { percent: representation })}
 					</Typography.Text>
-				</Row>
-				<Row
-					gutter={16}
-					style={{ width: '100%', display: message ? 'grid' : 'none', marginTop: '10px' }}
-				>
-					<Col span={24}>
-						<Alert
-							message={message}
-							type={icon}
-							showIcon
-							action={
-								showTroubleshootButton && (
-									<Link passHref href="/stream-health">
-										<Button size="small" type="text">
-											TROUBLESHOOT
-										</Button>
-									</Link>
-								)
-							}
-						/>
-					</Col>
-				</Row>
+				)}
+				{message && (
+					<Alert
+						style={{ marginTop: 10 }}
+						message={message}
+						type={alertType}
+						showIcon
+						action={
+							showTroubleshootButton && (
+								<Link href="/admin/stream-health">
+									<Button size="small" type="text">
+										{t('admin.pages.streamHealth.overview.troubleshoot')}
+									</Button>
+								</Link>
+							)
+						}
+					/>
+				)}
 			</Card>
 		</div>
 	);

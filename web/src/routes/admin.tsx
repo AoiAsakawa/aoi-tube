@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AdminLayout } from '../../components/layouts/AdminLayout';
 import { TrailingSlashRedirect } from './TrailingSlashRedirect';
 
@@ -34,7 +34,6 @@ import FederationActions from '../../pages/admin/federation/actions';
 import FederationFollowers from '../../pages/admin/federation/followers';
 import HardwareInfo from '../../pages/admin/hardware-info';
 import Help from '../../pages/admin/help';
-import LoginSettings from '../../pages/admin/login-settings';
 import Logs from '../../pages/admin/logs';
 import StreamHealth from '../../pages/admin/stream-health';
 import ViewerInfo from '../../pages/admin/viewer-info';
@@ -76,7 +75,7 @@ export const adminRouter = createBrowserRouter([
 					{ path: 'federation/followers', element: <FederationFollowers /> },
 					{ path: 'hardware-info', element: <HardwareInfo /> },
 					{ path: 'help', element: <Help /> },
-					{ path: 'login-settings', element: <LoginSettings /> },
+					{ path: 'login-settings', element: <Navigate to="/admin/config/server" replace /> },
 					{ path: 'logs', element: <Logs /> },
 					{ path: 'stream-health', element: <StreamHealth /> },
 					{ path: 'viewer-info', element: <ViewerInfo /> },

@@ -22,9 +22,9 @@
 }
 
 /*
- * The side nav / menu below are INTENTIONALLY dark in BOTH themes (classic
- * dashboard shell). They match the antd Layout siderBg / dark Menu tokens set
- * for both themes in src/App.tsx — change them together if this ever flips.
+ * Theme-adaptive Aoi Azure sidebar shell (Midnight Navy in dark mode, crisp
+ * Sky White in light mode). Colors follow AntdProvider Menu tokens and site
+ * CSS variables with zero hardcoded legacy dark-charcoal overrides.
  */
 .app-container {
 	min-height: 100vh;
@@ -34,120 +34,99 @@
 
 .app-container .side-nav {
 	position: fixed;
+	inset-block: 0;
+	inset-inline-start: 0;
 	height: 100vh;
 	height: 100dvh;
-	overflow: auto;
 	z-index: 10;
-	background-color: #0d1526 !important;
-	border-right: 1px solid #22314d;
+	background-color: var(--color-panel-bg) !important;
+	border-right: 1px solid var(--color-panel-border-soft);
+}
+
+.admin-sidebar-shell {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	background-color: var(--color-panel-bg);
+}
+
+.admin-sidebar-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 8px 12px 12px;
 }
 
 .app-container .menu-container,
 .admin-mobile-drawer .menu-container {
-	border-color: transparent;
-	background-color: #0d1526 !important;
-	color: #c9d6ec !important;
-}
-
-.app-container .menu-container.ant-menu-dark,
-.app-container .menu-container.ant-menu-dark .ant-menu-sub,
-.admin-mobile-drawer .menu-container.ant-menu-dark,
-.admin-mobile-drawer .menu-container.ant-menu-dark .ant-menu-sub {
-	background-color: #0d1526 !important;
-	color: #c9d6ec !important;
-}
-
-.app-container .menu-container .ant-menu-item,
-.app-container .menu-container .ant-menu-submenu-title,
-.app-container .menu-container .ant-menu-item a,
-.app-container .menu-container .ant-menu-item span,
-.app-container .menu-container .ant-menu-submenu-title span,
-.app-container .menu-container .ant-menu-title-content,
-.app-container .menu-container .ant-menu-title-content a,
-.admin-mobile-drawer .menu-container .ant-menu-item,
-.admin-mobile-drawer .menu-container .ant-menu-submenu-title,
-.admin-mobile-drawer .menu-container .ant-menu-item a,
-.admin-mobile-drawer .menu-container .ant-menu-item span,
-.admin-mobile-drawer .menu-container .ant-menu-submenu-title span,
-.admin-mobile-drawer .menu-container .ant-menu-title-content,
-.admin-mobile-drawer .menu-container .ant-menu-title-content a {
-	color: #d7dae3 !important;
-}
-
-.app-container .menu-container .ant-menu-item:hover,
-.app-container .menu-container .ant-menu-submenu-title:hover,
-.app-container .menu-container .ant-menu-item:hover a,
-.app-container .menu-container .ant-menu-item:hover span,
-.admin-mobile-drawer .menu-container .ant-menu-item:hover,
-.admin-mobile-drawer .menu-container .ant-menu-submenu-title:hover,
-.admin-mobile-drawer .menu-container .ant-menu-item:hover a,
-.admin-mobile-drawer .menu-container .ant-menu-item:hover span {
-	color: #ffffff !important;
-	background-color: #22252e !important;
-}
-
-.app-container .menu-container .ant-menu-item-selected,
-.app-container .menu-container .ant-menu-item-selected a,
-.app-container .menu-container .ant-menu-item-selected span,
-.app-container .menu-container .ant-menu-item-selected .ant-menu-title-content,
-.app-container .menu-container .ant-menu-item-selected .ant-menu-title-content a,
-.admin-mobile-drawer .menu-container .ant-menu-item-selected,
-.admin-mobile-drawer .menu-container .ant-menu-item-selected a,
-.admin-mobile-drawer .menu-container .ant-menu-item-selected span,
-.admin-mobile-drawer .menu-container .ant-menu-item-selected .ant-menu-title-content,
-.admin-mobile-drawer .menu-container .ant-menu-item-selected .ant-menu-title-content a {
-	color: #ffffff !important;
-	background-color: #2164ce !important;
-}
-
-.app-container .menu-container .ant-menu-submenu-arrow,
-.app-container .menu-container .ant-menu-submenu-expand-icon,
-.admin-mobile-drawer .menu-container .ant-menu-submenu-arrow,
-.admin-mobile-drawer .menu-container .ant-menu-submenu-expand-icon {
-	color: #a3a8b8 !important;
+	border-inline-end: none !important;
+	background: transparent !important;
 }
 
 .app-container .menu-container .ant-menu-sub.ant-menu-inline,
 .admin-mobile-drawer .menu-container .ant-menu-sub.ant-menu-inline {
-	background-color: #0f1117 !important;
+	background: transparent !important;
+	margin-inline-start: 18px;
+	padding-inline-start: 8px;
+	border-inline-start: 1px solid var(--color-panel-border-soft);
 }
 
 .app-container .menu-container .ant-menu-item-group-title,
 .admin-mobile-drawer .menu-container .ant-menu-item-group-title {
-	color: rgba(255, 255, 255, 0.5) !important;
-	font-size: 12px;
+	padding: 16px 10px 6px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--color-panel-text-muted);
 }
 
-.app-container .menu-container .ant-menu-item-icon,
-.app-container .menu-container .anticon,
-.admin-mobile-drawer .menu-container .ant-menu-item-icon,
-.admin-mobile-drawer .menu-container .anticon {
-	color: inherit !important;
+.app-container .menu-container .ant-menu-item-selected,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected {
+	position: relative;
+	font-weight: 600;
 }
 
-/* The sidebar brand block is a <span> (demoted from h1 so the page content's
-   AdminPageHeader is the only h1 per view). */
+.app-container .menu-container .ant-menu-item-selected::before,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected::before {
+	content: '';
+	position: absolute;
+	inset-inline-start: 0;
+	top: 8px;
+	bottom: 8px;
+	width: 3px;
+	border-radius: 999px;
+	background-color: var(--color-panel-link);
+}
+
+.app-container .menu-container .ant-menu-item a,
+.admin-mobile-drawer .menu-container .ant-menu-item a {
+	color: inherit;
+}
+
 .app-container .owncast-title,
 .admin-mobile-drawer .owncast-title {
-	padding: 1rem;
-	padding-bottom: 4px;
+	flex-shrink: 0;
+	height: 60px;
+	padding: 0 16px;
 	display: flex;
 	flex-direction: row;
 	justify-content: flex-start;
 	align-items: center;
-	gap: 0.75rem;
-	margin: 0 0 16px;
+	gap: 10px;
+	border-bottom: 1px solid var(--color-panel-border-soft);
 }
 
 .app-container .owncast-title .logo-container,
 .admin-mobile-drawer .owncast-title .logo-container {
 	flex-shrink: 0;
-	background-color: #fff;
-	padding: 3px;
 	border-radius: 9999px;
-	width: 44px;
-	height: 44px;
+	width: 36px;
+	height: 36px;
 	overflow: hidden;
+	border: 1px solid var(--color-panel-border);
+	background-color: var(--color-chip-bg);
 }
 
 .app-container .owncast-title .logo-container img,
@@ -156,20 +135,84 @@
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-	border-radius: 9999px;
+}
+
+.app-container .owncast-title .brand-copy,
+.admin-mobile-drawer .owncast-title .brand-copy {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
 }
 
 .app-container .owncast-title .title-label,
 .admin-mobile-drawer .owncast-title .title-label {
-	display: inline-block;
-	color: #f1f2f6;
+	color: var(--color-panel-text);
 	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1.2;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.app-container .owncast-title .title-subtitle,
+.admin-mobile-drawer .owncast-title .title-subtitle {
+	color: var(--color-panel-text-muted);
+	font-size: 0.7rem;
+	font-weight: 500;
+	line-height: 1.25;
+}
+
+.drawer-close-btn {
+	margin-left: auto;
+	color: var(--color-panel-text-muted);
+}
+
+.admin-sidebar-footer {
+	flex-shrink: 0;
+	margin-top: auto;
+	padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+	border-top: 1px solid var(--color-panel-border-soft);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.sidebar-footer-link {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 36px;
+	padding: 0 12px;
+	border-radius: 8px;
+	color: var(--color-panel-text-muted);
+	font-size: 0.875rem;
+	font-weight: 500;
+	text-decoration: none;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-footer-link:hover {
+	background-color: var(--color-chip-bg);
+	color: var(--color-panel-text);
+}
+
+.sidebar-footer-link.is-active {
+	background-color: rgba(33, 100, 206, 0.16);
+	color: var(--color-panel-link);
 	font-weight: 600;
-	line-height: 1.3;
+}
+
+.sidebar-version {
+	padding: 6px 12px 2px;
+	font-size: 0.7rem;
+	color: var(--color-panel-text-muted);
+	opacity: 0.75;
+	font-variant-numeric: tabular-nums;
 }
 
 .app-container .layout-main {
-	margin-left: 240px;
+	margin-left: 248px;
 	min-height: 100vh;
 	min-height: 100dvh;
 	display: flex;
@@ -190,13 +233,49 @@
 	justify-content: space-between;
 	flex-wrap: nowrap;
 	gap: 0.75rem;
-	padding: 0.55rem 1.25rem;
-	min-height: 56px;
+	padding: 0 1.25rem;
+	height: 60px;
+	line-height: normal;
 	position: sticky;
 	top: 0;
 	z-index: 100;
 	background-color: var(--color-panel-bg);
 	border-bottom: 1px solid var(--color-panel-border-soft);
+}
+
+.admin-status-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.admin-test-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 24px;
+	padding: 0 9px;
+	border-radius: 999px;
+	background: rgba(245, 158, 11, 0.12);
+	border: 1px solid rgba(245, 158, 11, 0.45);
+	color: #f59e0b;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
+}
+
+:root[data-theme='light'] .admin-test-badge {
+	color: #b45309;
+	background: rgba(245, 158, 11, 0.14);
+	border-color: rgba(217, 119, 6, 0.45);
+}
+
+.admin-test-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
 }
 
 .app-container .layout-header-left,
@@ -207,6 +286,8 @@
 @media (max-width: 767.98px) {
 	.app-container .layout-header {
 		flex-wrap: wrap;
+		height: auto;
+		min-height: 56px;
 		padding: 0.5rem 0.75rem;
 		gap: 0.5rem;
 	}
@@ -351,10 +432,8 @@
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	/* Fills the space between the header's left and right control groups. */
 	flex: 1 1 auto;
 	min-width: 0;
-	padding-top: 0.35em;
 }
 
 .global-stream-title-container ::placeholder {
@@ -851,12 +930,16 @@
 	width: 100vh;
 }
 
+.config-stream-protocol .llhls-slider-wrap {
+	padding: 0 12px;
+}
+
 .config-video-latency-container .segment-slider-container .ant-slider-mark-text:first-of-type {
-	margin-left: 20px;
+	margin-left: 16px;
 }
 
 .config-video-latency-container .segment-slider-container .ant-slider-mark-text:last-of-type {
-	left: 95% !important;
+	margin-left: -16px;
 }
 
 /* ==== config-public-details.css ==== */

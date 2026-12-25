@@ -1,9 +1,10 @@
-import React, { FC, ReactNode, useContext, useEffect, useState } from 'react';
+import React, { FC, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import Link from '@components/compat/Link';
 import Head from '@components/compat/Head';
 import { differenceInSeconds } from 'date-fns';
 import { useRouter } from '@components/compat/router';
 import { Layout, Menu, Alert, Button, Dropdown, Drawer, Space, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import classNames from 'classnames';
@@ -23,81 +24,74 @@ import type { ThemePreference } from '../../utils/theme-store';
 import { useMediaQuery } from '../../utils/use-media-query';
 import { SUPPORTED_LANGUAGES, changeLanguage } from '../../i18n';
 
-// Lazy loaded components
-
-const SettingOutlined = dynamic(() => import('@ant-design/icons/SettingOutlined'), {
-	ssr: false,
-}); // Lazy loaded components
-
-const SunToggleIcon = dynamic(() => import('@ant-design/icons/SunOutlined'), {
-	ssr: false,
-});
-
-const MoonToggleIcon = dynamic(() => import('@ant-design/icons/MoonOutlined'), {
-	ssr: false,
-});
-
-const MenuOutlined = dynamic(() => import('@ant-design/icons/MenuOutlined'), {
-	ssr: false,
-});
-
-const CloseOutlined = dynamic(() => import('@ant-design/icons/CloseOutlined'), {
-	ssr: false,
-});
-
-const GlobalOutlined = dynamic(() => import('@ant-design/icons/GlobalOutlined'), {
-	ssr: false,
-});
-
-const HomeOutlined = dynamic(() => import('@ant-design/icons/HomeOutlined'), {
-	ssr: false,
-});
-
-const ToolOutlined = dynamic(() => import('@ant-design/icons/ToolOutlined'), {
-	ssr: false,
-});
-
-const QuestionCircleOutlined = dynamic(() => import('@ant-design/icons/QuestionCircleOutlined'), {
-	ssr: false,
-});
-
-const LogoutOutlined = dynamic(() => import('@ant-design/icons/LogoutOutlined'), {
-	ssr: false,
-});
-
-const MessageOutlined = dynamic(() => import('@ant-design/icons/MessageOutlined'), {
-	ssr: false,
-});
-
+const SettingOutlined = dynamic(() => import('@ant-design/icons/SettingOutlined'), { ssr: false });
+const SunToggleIcon = dynamic(() => import('@ant-design/icons/SunOutlined'), { ssr: false });
+const MoonToggleIcon = dynamic(() => import('@ant-design/icons/MoonOutlined'), { ssr: false });
+const MenuOutlined = dynamic(() => import('@ant-design/icons/MenuOutlined'), { ssr: false });
+const CloseOutlined = dynamic(() => import('@ant-design/icons/CloseOutlined'), { ssr: false });
+const GlobalOutlined = dynamic(() => import('@ant-design/icons/GlobalOutlined'), { ssr: false });
+const HomeOutlined = dynamic(() => import('@ant-design/icons/HomeOutlined'), { ssr: false });
+const ToolOutlined = dynamic(() => import('@ant-design/icons/ToolOutlined'), { ssr: false });
+const QuestionCircleOutlined = dynamic(
+	() => import('@ant-design/icons/QuestionCircleOutlined'),
+	{ ssr: false },
+);
+const LogoutOutlined = dynamic(() => import('@ant-design/icons/LogoutOutlined'), { ssr: false });
+const MessageOutlined = dynamic(() => import('@ant-design/icons/MessageOutlined'), { ssr: false });
 const VideoCameraOutlined = dynamic(() => import('@ant-design/icons/VideoCameraOutlined'), {
 	ssr: false,
 });
-
-const ApiOutlined = dynamic(() => import('@ant-design/icons/ApiOutlined'), {
+const DashboardOutlined = dynamic(() => import('@ant-design/icons/DashboardOutlined'), {
 	ssr: false,
 });
-
-const EyeOutlined = dynamic(() => import('@ant-design/icons/EyeOutlined'), {
-	ssr: false,
-});
-
-const GiftOutlined = dynamic(() => import('@ant-design/icons/GiftOutlined'), {
-	ssr: false,
-});
-
-const EditOutlined = dynamic(() => import('@ant-design/icons/EditOutlined'), {
-	ssr: false,
-});
+const FolderOutlined = dynamic(() => import('@ant-design/icons/FolderOutlined'), { ssr: false });
+const ApiOutlined = dynamic(() => import('@ant-design/icons/ApiOutlined'), { ssr: false });
+const EyeOutlined = dynamic(() => import('@ant-design/icons/EyeOutlined'), { ssr: false });
+const GiftOutlined = dynamic(() => import('@ant-design/icons/GiftOutlined'), { ssr: false });
+const EditOutlined = dynamic(() => import('@ant-design/icons/EditOutlined'), { ssr: false });
 
 export type MainLayoutProps = {
 	children: ReactNode;
 };
 
+type MenuItem = Required<MenuProps>['items'][number];
+
+const findOwnerSubmenu = (items: MenuItem[], targetRoute: string): string | null => {
+	for (const entry of items) {
+		if (!entry || !('key' in entry)) continue;
+		const children = 'children' in entry ? (entry.children as MenuItem[] | undefined) : undefined;
+		if (!children) continue;
+		if (entry.type === 'group') {
+			const nested = findOwnerSubmenu(children, targetRoute);
+			if (nested) return nested;
+			continue;
+		}
+		for (const child of children) {
+			if (!child || !('key' in child)) continue;
+			if (child.key === targetRoute) return String(entry.key);
+			const grandchildren =
+				'children' in child ? (child.children as MenuItem[] | undefined) : undefined;
+			if (grandchildren?.some(gc => gc && 'key' in gc && gc.key === targetRoute)) {
+				return String(entry.key);
+			}
+		}
+	}
+	return null;
+};
+
 export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 	const context = useContext(ServerStatusContext);
-	const { serverConfig, online, broadcaster, versionNumber, error: serverError } = context || {};
-	const { instanceDetails, chatDisabled, federation } = serverConfig;
+	const {
+		serverConfig,
+		online,
+		silentMode: statusSilentMode,
+		broadcaster,
+		versionNumber,
+		error: serverError,
+	} = context || ({} as any);
+	const { instanceDetails, chatDisabled, federation, silentStreamMode } = serverConfig;
 	const { enabled: federationEnabled } = federation;
+	const isSilentMode = Boolean(statusSilentMode || silentStreamMode);
 
 	const [currentStreamTitle, setCurrentStreamTitle] = useState('');
 	const [postModalDisplayed, setPostModalDisplayed] = useState(false);
@@ -114,14 +108,13 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		{ key: 'light', label: t('ui.header.themeLight') },
 	];
 
-	// Follow the viewer-side header: fall back to English when the detected
-	// language is not one of the supported ones.
 	const currentLanguage = SUPPORTED_LANGUAGES.some(l => l.code === i18n.language)
 		? i18n.language
 		: 'en';
 
 	const router = useRouter();
 	const { route } = router || {};
+	const activeRoute = route || '/admin';
 
 	const { Header, Footer, Content, Sider } = Layout;
 
@@ -142,8 +135,6 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		online,
 	});
 
-	const openMenuItems = [];
-
 	const clearAlertMessage = () => {
 		alertMessage.setMessage(null);
 	};
@@ -152,7 +143,6 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		<Alert message={alertMessage.message} afterClose={clearAlertMessage} banner closable />
 	) : null;
 
-	// status indicator items
 	const streamDurationString = broadcaster
 		? parseSecondsToDurationString(differenceInSeconds(new Date(), new Date(broadcaster.time)))
 		: '';
@@ -162,353 +152,378 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		: t('admin.layout.mainLayout.statusOffline');
 
 	const statusIndicator = (
-		<div className={classNames('online-status-indicator', { 'is-live': online })}>
-			<span className="status-dot" aria-hidden="true" />
-			<span className="status-label">{statusMessage}</span>
+		<div className="admin-status-group">
+			{isSilentMode && (
+				<span
+					className="admin-test-badge"
+					title={t('admin.layout.mainLayout.testModeTooltip')}
+					aria-label={t('admin.layout.mainLayout.testModeTooltip')}
+				>
+					<span className="admin-test-dot" aria-hidden="true" />
+					TEST
+				</span>
+			)}
+			<div className={classNames('online-status-indicator', { 'is-live': online })}>
+				<span className="status-dot" aria-hidden="true" />
+				<span className="status-label">{statusMessage}</span>
+			</div>
 		</div>
 	);
 
-	// Fediverse lives as a labelled group inside Integrations & API (it is a
-	// rarely-used integration, not a daily destination). The follower/action
-	// pages appear once federation is enabled; the settings page is always
-	// reachable so the feature can be turned on at all.
-	const integrationsMenu = [
-		{
-			label: <Link href="/admin/webhooks">Webhook</Link>,
-			key: '/admin/webhooks',
-		},
-		{
-			label: <Link href="/admin/access-tokens">{t('admin.layout.mainLayout.menu.accessTokens')}</Link>,
-			key: '/admin/access-tokens',
-		},
-		{
-			label: <Link href="/admin/actions">{t('admin.layout.mainLayout.menu.externalActions')}</Link>,
-			key: '/admin/actions',
-		},
-		{
-			type: 'group' as const,
-			key: 'integrations-group-fediverse',
-			label: t('admin.layout.mainLayout.menu.fediverse'),
-			children: [
-				federationEnabled && {
-					label: (
-						<Link href="/admin/federation/followers">
-							{t('admin.layout.mainLayout.menu.followers')}
-						</Link>
-					),
-					key: '/admin/federation/followers',
-				},
-				federationEnabled && {
-					label: (
-						<Link href="/admin/federation/actions">
-							{t('admin.layout.mainLayout.menu.socialActions')}
-						</Link>
-					),
-					key: '/admin/federation/actions',
-				},
-				{
-					label: (
-						<Link href="/admin/config-federation">
-							{t('admin.layout.mainLayout.menu.federationSettings')}
-						</Link>
-					),
-					key: '/admin/config-federation',
-				},
-			].filter(Boolean),
-		},
-	];
+	// Grouped navigation ordered by operator workflow:
+	// Home -> Broadcast (always 1-click expanded) -> Community -> Administration.
+	// Help & Logout live in a pinned bottom footer (never buried mid-list).
+	const menuItems: MenuItem[] = useMemo(() => {
+		const integrationsMenu: MenuItem[] = [
+			{
+				label: <Link href="/admin/webhooks">Webhook</Link>,
+				key: '/admin/webhooks',
+			},
+			{
+				label: (
+					<Link href="/admin/access-tokens">{t('admin.layout.mainLayout.menu.accessTokens')}</Link>
+				),
+				key: '/admin/access-tokens',
+			},
+			{
+				label: (
+					<Link href="/admin/actions">{t('admin.layout.mainLayout.menu.externalActions')}</Link>
+				),
+				key: '/admin/actions',
+			},
+			{
+				type: 'group',
+				key: 'integrations-group-fediverse',
+				label: t('admin.layout.mainLayout.menu.fediverse'),
+				children: [
+					federationEnabled
+						? {
+								label: (
+									<Link href="/admin/federation/followers">
+										{t('admin.layout.mainLayout.menu.followers')}
+									</Link>
+								),
+								key: '/admin/federation/followers',
+							}
+						: null,
+					federationEnabled
+						? {
+								label: (
+									<Link href="/admin/federation/actions">
+										{t('admin.layout.mainLayout.menu.socialActions')}
+									</Link>
+								),
+								key: '/admin/federation/actions',
+							}
+						: null,
+					{
+						label: (
+							<Link href="/admin/config-federation">
+								{t('admin.layout.mainLayout.menu.federationSettings')}
+							</Link>
+						),
+						key: '/admin/config-federation',
+					},
+				].filter(Boolean) as MenuItem[],
+			},
+		];
 
-	// The super chat submenu is split into labelled groups for wayfinding.
-	// Item keys/paths are unchanged; only the grouping is presentational.
-	const donationsMenu = [
-		{
-			type: 'group' as const,
-			key: 'donations-group-management',
-			label: t('admin.layout.mainLayout.menuGroups.management'),
-			children: [
-				{
-					label: (
-						<Link href="/admin/donations">{t('admin.layout.mainLayout.menu.donationsAdmin')}</Link>
-					),
-					key: '/admin/donations',
-				},
-				{
-					label: (
-						<Link href="/admin/config-coins">{t('admin.layout.mainLayout.menu.coinsSettings')}</Link>
-					),
-					key: '/admin/config-coins',
-				},
-			],
-		},
-		{
-			type: 'group' as const,
-			key: 'donations-group-providers',
-			label: t('admin.layout.mainLayout.menuGroups.providers'),
-			children: [
-				{
-					label: (
-						<Link href="/admin/config-paypay">
-							{t('admin.layout.mainLayout.menu.paypaySettings')}
-						</Link>
-					),
-					key: '/admin/config-paypay',
-				},
-				{
-					label: (
-						<Link href="/admin/config-paypal">
-							{t('admin.layout.mainLayout.menu.paypalSettings')}
-						</Link>
-					),
-					key: '/admin/config-paypal',
-				},
-				{
-					label: (
-						<Link href="/admin/config-stripe">
-							{t('admin.layout.mainLayout.menu.stripeSettings')}
-						</Link>
-					),
-					key: '/admin/config-stripe',
-				},
-				{
-					label: (
-						<Link href="/admin/config-metamask">
-							{t('admin.layout.mainLayout.menu.metamaskSettings')}
-						</Link>
-					),
-					key: '/admin/config-metamask',
-				},
-				{
-					label: (
-						<Link href="/admin/config-kofi">{t('admin.layout.mainLayout.menu.kofiSettings')}</Link>
-					),
-					key: '/admin/config-kofi',
-				},
-				{
-					label: (
-						<Link href="/admin/config-doneru">
-							{t('admin.layout.mainLayout.menu.doneruSettings')}
-						</Link>
-					),
-					key: '/admin/config-doneru',
-				},
-			],
-		},
-		{
-			type: 'group' as const,
-			key: 'donations-group-legal',
-			label: t('admin.layout.mainLayout.menuGroups.legal'),
-			children: [
-				{
-					label: (
-						<Link href="/admin/config-tokushoho">{t('admin.layout.mainLayout.menu.tokushoho')}</Link>
-					),
-					key: '/admin/config-tokushoho',
-				},
-				{
-					label: (
-						<Link href="/admin/config-faq">{t('admin.layout.mainLayout.menu.faqSettings')}</Link>
-					),
-					key: '/admin/config-faq',
-				},
-			],
-		},
-	];
+		const donationsMenu: MenuItem[] = [
+			{
+				type: 'group',
+				key: 'donations-group-management',
+				label: t('admin.layout.mainLayout.menuGroups.management'),
+				children: [
+					{
+						label: (
+							<Link href="/admin/donations">
+								{t('admin.layout.mainLayout.menu.donationsAdmin')}
+							</Link>
+						),
+						key: '/admin/donations',
+					},
+					{
+						label: (
+							<Link href="/admin/config-coins">
+								{t('admin.layout.mainLayout.menu.coinsSettings')}
+							</Link>
+						),
+						key: '/admin/config-coins',
+					},
+				],
+			},
+			{
+				type: 'group',
+				key: 'donations-group-providers',
+				label: t('admin.layout.mainLayout.menuGroups.providers'),
+				children: [
+					{
+						label: (
+							<Link href="/admin/config-paypay">
+								{t('admin.layout.mainLayout.menu.paypaySettings')}
+							</Link>
+						),
+						key: '/admin/config-paypay',
+					},
+					{
+						label: (
+							<Link href="/admin/config-paypal">
+								{t('admin.layout.mainLayout.menu.paypalSettings')}
+							</Link>
+						),
+						key: '/admin/config-paypal',
+					},
+					{
+						label: (
+							<Link href="/admin/config-stripe">
+								{t('admin.layout.mainLayout.menu.stripeSettings')}
+							</Link>
+						),
+						key: '/admin/config-stripe',
+					},
+					{
+						label: (
+							<Link href="/admin/config-metamask">
+								{t('admin.layout.mainLayout.menu.metamaskSettings')}
+							</Link>
+						),
+						key: '/admin/config-metamask',
+					},
+					{
+						label: (
+							<Link href="/admin/config-kofi">
+								{t('admin.layout.mainLayout.menu.kofiSettings')}
+							</Link>
+						),
+						key: '/admin/config-kofi',
+					},
+					{
+						label: (
+							<Link href="/admin/config-doneru">
+								{t('admin.layout.mainLayout.menu.doneruSettings')}
+							</Link>
+						),
+						key: '/admin/config-doneru',
+					},
+				],
+			},
+			{
+				type: 'group',
+				key: 'donations-group-legal',
+				label: t('admin.layout.mainLayout.menuGroups.legal'),
+				children: [
+					{
+						label: (
+							<Link href="/admin/config-tokushoho">
+								{t('admin.layout.mainLayout.menu.tokushoho')}
+							</Link>
+						),
+						key: '/admin/config-tokushoho',
+					},
+					{
+						label: (
+							<Link href="/admin/config-faq">{t('admin.layout.mainLayout.menu.faqSettings')}</Link>
+						),
+						key: '/admin/config-faq',
+					},
+				],
+			},
+		];
 
-	// Broadcast operations: live status, recorded content and the video /
-	// stream-protocol / recording settings that drive them.
-	const broadcastMenu = [
-		{
-			label: (
-				<Link href="/admin/stream-health">{t('admin.layout.mainLayout.menu.streamHealth')}</Link>
-			),
-			key: '/admin/stream-health',
-		},
-		{
-			label: <Link href="/admin/archives">{t('admin.layout.mainLayout.menu.archives')}</Link>,
-			key: '/admin/archives',
-		},
-		{
-			label: (
-				<Link href="/admin/config-video">{t('admin.layout.mainLayout.menu.videoSettings')}</Link>
-			),
-			key: '/admin/config-video',
-		},
-	];
+		const chatMenu: MenuItem[] = [
+			{
+				label: <Link href="/admin/viewer-info">{t('admin.layout.mainLayout.menu.viewers')}</Link>,
+				key: '/admin/viewer-info',
+			},
+			!chatDisabled
+				? {
+						label: (
+							<Link href="/admin/chat">{t('admin.layout.mainLayout.menu.chatManagement')}</Link>
+						),
+						key: '/admin/chat',
+					}
+				: null,
+			!chatDisabled
+				? {
+						label: (
+							<Link href="/admin/chat/user-data">{t('admin.layout.mainLayout.menu.userData')}</Link>
+						),
+						key: '/admin/chat/user-data',
+					}
+				: null,
+			!chatDisabled
+				? {
+						label: (
+							<Link href="/admin/chat/emojis">{t('admin.layout.mainLayout.menu.emojis')}</Link>
+						),
+						key: '/admin/chat/emojis',
+					}
+				: null,
+			{
+				label: (
+					<Link href="/admin/config-chat">{t('admin.layout.mainLayout.menu.chatSettings')}</Link>
+				),
+				key: '/admin/config-chat',
+			},
+		].filter(Boolean) as MenuItem[];
 
-	// Audience: stats, chat moderation, account governance and chat settings.
-	// When chat is disabled only the stats page and the chat settings (the
-	// place to turn chat back on) remain.
-	const chatMenu = [
-		{
-			label: <Link href="/admin/viewer-info">{t('admin.layout.mainLayout.menu.viewers')}</Link>,
-			key: '/admin/viewer-info',
-		},
-		!chatDisabled && {
-			label: <Link href="/admin/chat">{t('admin.layout.mainLayout.menu.chatManagement')}</Link>,
-			key: '/admin/chat',
-		},
-		!chatDisabled && {
-			label: (
-				<Link href="/admin/chat/user-data">{t('admin.layout.mainLayout.menu.userData')}</Link>
-			),
-			key: '/admin/chat/user-data',
-		},
-		!chatDisabled && {
-			label: <Link href="/admin/chat/emojis">{t('admin.layout.mainLayout.menu.emojis')}</Link>,
-			key: '/admin/chat/emojis',
-		},
-		{
-			label: <Link href="/admin/config-chat">{t('admin.layout.mainLayout.menu.chatSettings')}</Link>,
-			key: '/admin/config-chat',
-		},
-	].filter(Boolean);
+		const utilitiesMenu: MenuItem[] = [
+			{
+				label: (
+					<Link href="/admin/hardware-info">{t('admin.layout.mainLayout.menu.hardware')}</Link>
+				),
+				key: '/admin/hardware-info',
+			},
+			{
+				label: <Link href="/admin/logs">{t('admin.layout.mainLayout.menu.logs')}</Link>,
+				key: '/admin/logs',
+			},
+		];
 
-	// Diagnostics only — content management lives under Broadcast.
-	const utilitiesMenu = [
-		{
-			label: <Link href="/admin/hardware-info">{t('admin.layout.mainLayout.menu.hardware')}</Link>,
-			key: '/admin/hardware-info',
-		},
-		{
-			label: <Link href="/admin/logs">{t('admin.layout.mainLayout.menu.logs')}</Link>,
-			key: '/admin/logs',
-		},
-	];
+		const configurationMenu: MenuItem[] = [
+			{
+				label: (
+					<Link href="/admin/config/general">
+						{t('admin.layout.mainLayout.menu.generalSettings')}
+					</Link>
+				),
+				key: '/admin/config/general',
+			},
+			{
+				label: (
+					<Link href="/admin/config/server">
+						{t('admin.layout.mainLayout.menu.serverSettings')}
+					</Link>
+				),
+				key: '/admin/config/server',
+			},
+			{
+				label: (
+					<Link href="/admin/config-social-items">
+						{t('admin.layout.mainLayout.menu.socialSettings')}
+					</Link>
+				),
+				key: '/admin/config-social-items',
+			},
+			{
+				label: (
+					<Link href="/admin/config-notify">
+						{t('admin.layout.mainLayout.menu.notificationSettings')}
+					</Link>
+				),
+				key: '/admin/config-notify',
+			},
+		];
 
-	const configurationMenu = [
-		{
-			label: (
-				<Link href="/admin/config/general">
-					{t('admin.layout.mainLayout.menu.generalSettings')}
-				</Link>
-			),
-			key: '/admin/config/general',
-		},
-		{
-			label: (
-				<Link href="/admin/config/server">{t('admin.layout.mainLayout.menu.serverSettings')}</Link>
-			),
-			key: '/admin/config/server',
-		},
-		{
-			label: (
-				<Link href="/admin/config-social-items">
-					{t('admin.layout.mainLayout.menu.socialSettings')}
-				</Link>
-			),
-			key: '/admin/config-social-items',
-		},
-		{
-			label: (
-				<Link href="/admin/config-notify">
-					{t('admin.layout.mainLayout.menu.notificationSettings')}
-				</Link>
-			),
-			key: '/admin/config-notify',
-		},
-		{
-			// Authelia settings embedded in the admin UI (password/passkeys/keys/TOTP)
-			label: (
-				<Link href="/admin/login-settings">{t('admin.layout.mainLayout.menu.loginSettings')}</Link>
-			),
-			key: '/admin/login-settings',
-		},
-	];
+		return [
+			{
+				label: <Link href="/admin">{t('admin.layout.mainLayout.menu.home')}</Link>,
+				icon: <HomeOutlined />,
+				key: '/admin',
+			},
+			{
+				type: 'group',
+				key: 'group-broadcast',
+				label: t('admin.layout.mainLayout.menuGroups.broadcast'),
+				children: [
+					{
+						label: (
+							<Link href="/admin/stream-health">
+								{t('admin.layout.mainLayout.menu.streamHealth')}
+							</Link>
+						),
+						icon: <DashboardOutlined />,
+						key: '/admin/stream-health',
+					},
+					{
+						label: <Link href="/admin/archives">{t('admin.layout.mainLayout.menu.archives')}</Link>,
+						icon: <FolderOutlined />,
+						key: '/admin/archives',
+					},
+					{
+						label: (
+							<Link href="/admin/config-video">
+								{t('admin.layout.mainLayout.menu.videoSettings')}
+							</Link>
+						),
+						icon: <VideoCameraOutlined />,
+						key: '/admin/config-video',
+					},
+				],
+			},
+			{
+				type: 'group',
+				key: 'group-community',
+				label: t('admin.layout.mainLayout.menuGroups.community'),
+				children: [
+					{
+						label: <span>{t('admin.layout.mainLayout.menu.chatAndUsers')}</span>,
+						icon: <MessageOutlined />,
+						children: chatMenu,
+						key: 'chat-and-users',
+					},
+					{
+						key: 'donations',
+						label: t('admin.layout.mainLayout.menu.donations'),
+						icon: <GiftOutlined />,
+						children: donationsMenu,
+					},
+				],
+			},
+			{
+				type: 'group',
+				key: 'group-admin',
+				label: t('admin.layout.mainLayout.menuGroups.administration'),
+				children: [
+					{
+						key: 'configuration',
+						label: t('admin.layout.mainLayout.menu.configuration'),
+						icon: <SettingOutlined />,
+						children: configurationMenu,
+					},
+					{
+						key: 'integrations',
+						label: t('admin.layout.mainLayout.menu.integrations'),
+						icon: <ApiOutlined />,
+						children: integrationsMenu,
+					},
+					{
+						key: 'utilities',
+						label: t('admin.layout.mainLayout.menu.utilities'),
+						icon: <ToolOutlined />,
+						children: utilitiesMenu,
+					},
+				],
+			},
+		];
+	}, [t, chatDisabled, federationEnabled]);
 
-	// Ordered by operator workflow: dashboard → daily broadcast work →
-	// audience → revenue → federation → settings → developer/diagnostics.
-	const menuItems = [
-		{
-			label: <Link href="/admin">{t('admin.layout.mainLayout.menu.home')}</Link>,
-			icon: <HomeOutlined />,
-			key: '/admin',
-		},
-		{
-			key: 'broadcast',
-			label: t('admin.layout.mainLayout.menu.broadcast'),
-			icon: <VideoCameraOutlined />,
-			children: broadcastMenu,
-		},
-		{
-			label: <span>{t('admin.layout.mainLayout.menu.chatAndUsers')}</span>,
-			icon: <MessageOutlined />,
-			children: chatMenu,
-			key: 'chat-and-users',
-		},
-		{
-			key: 'donations',
-			label: t('admin.layout.mainLayout.menu.donations'),
-			icon: <GiftOutlined />,
-			children: donationsMenu,
-		},
-		{
-			key: 'configuration',
-			label: t('admin.layout.mainLayout.menu.configuration'),
-			icon: <SettingOutlined />,
-			children: configurationMenu,
-		},
-		{
-			key: 'integrations',
-			label: t('admin.layout.mainLayout.menu.integrations'),
-			icon: <ApiOutlined />,
-			children: integrationsMenu,
-		},
-		{
-			key: 'utilities',
-			label: t('admin.layout.mainLayout.menu.utilities'),
-			icon: <ToolOutlined />,
-			children: utilitiesMenu,
-		},
-		{
-			key: '/admin/help',
-			label: <Link href="/admin/help">{t('admin.layout.mainLayout.menu.help')}</Link>,
-			icon: <QuestionCircleOutlined />,
-		},
-		{
-			key: 'logout',
-			// End the Cloudflare Access session on admin.fiume.co (full navigation).
-			label: <a href="/cdn-cgi/access/logout">{t('admin.layout.mainLayout.menu.logout')}</a>,
-			icon: <LogoutOutlined />,
-		},
-	];
-
-	const [openKeys, setOpenKeys] = useState(openMenuItems);
+	const [openKeys, setOpenKeys] = useState<string[]>([]);
 
 	const onOpenChange = (keys: string[]) => {
 		setOpenKeys(keys);
 	};
 
 	useEffect(() => {
-		// Open the submenu that owns the current route. Menu group entries
-		// (e.g. the super chat sections) nest their items one level deeper
-		// than plain entries, so look through both levels.
-		menuItems.forEach(item =>
-			item?.children?.forEach(child => {
-				if (child?.key === route) setOpenKeys([...openMenuItems, item.key]);
-				child?.children?.forEach(grandchild => {
-					if (grandchild?.key === route) setOpenKeys([...openMenuItems, item.key]);
-				});
-			}),
-		);
-	}, []);
+		const owner = findOwnerSubmenu(menuItems, activeRoute);
+		if (owner) {
+			setOpenKeys(prev => (prev.includes(owner) ? prev : [...prev, owner]));
+		}
+	}, [activeRoute, menuItems]);
 
 	useEffect(() => {
 		setMobileNavOpen(false);
-	}, [route]);
+	}, [activeRoute]);
 
 	const navContent = (
-		<>
-			{/* Demoted from h1 so each admin view has exactly one h1: the
-			    page content's AdminPageHeader. */}
-			<span className="owncast-title">
+		<div className="admin-sidebar-shell">
+			<div className="owncast-title">
 				<span className="logo-container">
-					{/* The operator-configured site logo, matching the viewer header. */}
 					<img src="/logo" alt="" />
 				</span>
-				<span className="title-label">
-					{t('admin.layout.mainLayout.adminDashboardTitle', {
-						name: instanceDetails?.name || 'AoiTube',
-					})}
+				<span className="brand-copy">
+					<span className="title-label">{instanceDetails?.name || 'AoiTube'}</span>
+					<span className="title-subtitle">{t('admin.layout.mainLayout.consoleSubtitle')}</span>
 				</span>
 				{isMobileAdmin && (
 					<Button
@@ -517,12 +532,13 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 						aria-label={t('admin.layout.mainLayout.closeMenu')}
 						icon={<CloseOutlined />}
 						onClick={() => setMobileNavOpen(false)}
-						style={{ marginLeft: 'auto', color: '#d7dae3' }}
+						className="drawer-close-btn"
 					/>
 				)}
-			</span>
+			</div>
+
 			{isMobileAdmin && federationEnabled && (
-				<div style={{ padding: '0 12px 12px' }}>
+				<div style={{ padding: '0 12px 8px' }}>
 					<Button
 						block
 						icon={<EditOutlined />}
@@ -535,21 +551,44 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 					</Button>
 				</div>
 			)}
-			<Menu
-				theme="dark"
-				mode="inline"
-				className="menu-container"
-				items={menuItems}
-				selectedKeys={[route || '/admin']}
-				openKeys={openKeys}
-				onOpenChange={onOpenChange}
-				onClick={() => {
-					if (isMobileAdmin) {
-						setMobileNavOpen(false);
-					}
-				}}
-			/>
-		</>
+
+			<div className="admin-sidebar-scroll">
+				<Menu
+					mode="inline"
+					className="menu-container"
+					items={menuItems}
+					selectedKeys={[activeRoute]}
+					openKeys={openKeys}
+					onOpenChange={onOpenChange}
+					onClick={() => {
+						if (isMobileAdmin) {
+							setMobileNavOpen(false);
+						}
+					}}
+				/>
+			</div>
+
+			<div className="admin-sidebar-footer">
+				<Link
+					href="/admin/help"
+					className={classNames('sidebar-footer-link', {
+						'is-active': activeRoute === '/admin/help',
+					})}
+					onClick={() => {
+						if (isMobileAdmin) setMobileNavOpen(false);
+					}}
+				>
+					<QuestionCircleOutlined />
+					<span>{t('admin.layout.mainLayout.menu.help')}</span>
+				</Link>
+				{/* Full-page navigation so Cloudflare Access clears its session cookie. */}
+				<a href="/cdn-cgi/access/logout" className="sidebar-footer-link">
+					<LogoutOutlined />
+					<span>{t('admin.layout.mainLayout.menu.logout')}</span>
+				</a>
+				<div className="sidebar-version">v{versionNumber}</div>
+			</div>
+		</div>
 	);
 
 	return (
@@ -569,7 +608,7 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 			)}
 
 			{!isMobileAdmin && (
-				<Sider width={240} className="side-nav" theme="dark" trigger={null}>
+				<Sider width={248} className="side-nav" trigger={null}>
 					{navContent}
 				</Sider>
 			)}
@@ -579,12 +618,12 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 					placement="left"
 					open={mobileNavOpen}
 					onClose={() => setMobileNavOpen(false)}
-					width={260}
-					closable
+					width={272}
+					closable={false}
 					aria-label={t('admin.layout.mainLayout.openMenu')}
 					className="admin-mobile-drawer"
 					styles={{
-						body: { padding: 0, backgroundColor: '#14161d' },
+						body: { padding: 0, backgroundColor: 'var(--color-panel-bg)' },
 						header: { display: 'none' },
 					}}
 				>
@@ -604,8 +643,6 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 								onClick={() => setMobileNavOpen(true)}
 							/>
 						)}
-						{/* Quick jump to the viewer-facing site in a new tab (use ?preview=1
-						    so admin.fiume.co bypasses its root redirect to /admin/). */}
 						<Button
 							type="text"
 							size="small"
@@ -614,7 +651,9 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 							target="_blank"
 							rel="noopener noreferrer"
 						>
-							{t('admin.layout.mainLayout.viewSite')}
+							{isSilentMode
+								? t('admin.layout.mainLayout.previewSite')
+								: t('admin.layout.mainLayout.viewSite')}
 						</Button>
 						{federationEnabled && !isMobileAdmin && (
 							<Tooltip title={t('admin.layout.mainLayout.composePostTooltip')}>
@@ -662,8 +701,6 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 								items: SUPPORTED_LANGUAGES.map(l => ({ key: l.code, label: l.label })),
 								selectable: true,
 								selectedKeys: [currentLanguage],
-								// The language detector caches the choice in
-								// localStorage ('owncastLanguage'), shared with the viewer UI.
 								onClick: ({ key }) => changeLanguage(key),
 							}}
 							trigger={['click']}
@@ -685,9 +722,9 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 				<Content className="main-content-container">{children}</Content>
 
 				<Footer className="footer-container">
-					<a href="https://owncast.online/?source=admin" target="_blank" rel="noopener noreferrer">
+					<Link href="/admin/help">
 						{t('admin.layout.mainLayout.aboutAoiTube', { version: versionNumber })}
-					</a>
+					</Link>
 				</Footer>
 			</Layout>
 

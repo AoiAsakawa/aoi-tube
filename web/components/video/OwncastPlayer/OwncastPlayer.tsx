@@ -18,6 +18,8 @@ import styles from './OwncastPlayer.module.scss';
 import { ComponentError } from '../../ui/ComponentError/ComponentError';
 import { PlayerChrome, QualityOption } from '../PlayerChrome/PlayerChrome';
 import { ProtocolInfo } from '../../../interfaces/server-status.model';
+import type { PlaybackReporter } from '../metrics/playbackReporter';
+import { playWithFallback } from '../playWithFallback';
 
 const ping = new ViewerPing();
 
@@ -94,6 +96,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 	const { t } = useTranslation();
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const hlsRef = useRef<Hls | null>(null);
+	const reporterRef = useRef<PlaybackReporter | null>(null);
 	const videoPlaying = useIsVideoPlaying();
 	const setVideoPlaying = useSetIsVideoPlaying();
 
@@ -132,16 +135,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 		if (!v) {
 			return;
 		}
-		// Try to start WITH sound first (allowed after any user gesture, e.g. a
-		// poster click, or when the browser's media engagement permits it). If the
-		// browser blocks unmuted autoplay on a fresh page load, fall back to a
-		// MUTED autoplay so the live stream still starts automatically, and surface
-		// an unmute hint — a single click then restores sound.
-		v.play().catch(() => {
-			v.muted = true;
-			setNeedsUnmute(true);
-			v.play().catch(() => {});
-		});
+		void playWithFallback(v, () => setNeedsUnmute(true));
 	};
 
 	const enableSound = () => {
@@ -249,6 +243,18 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 		// hls.js is fetched on demand (see loadHls). The effect may be torn down
 		// before it arrives.
 		let cancelled = false;
+		const activeProtocol = protocol?.activeProtocol === 'hls' ? 'hls' : 'll-hls';
+		void import('../metrics/playbackReporter')
+			.then(({ createPlaybackReporter }) => {
+				if (cancelled) {
+					return;
+				}
+				const rep = createPlaybackReporter(activeProtocol);
+				rep.setDvr(dvrMode);
+				rep.setPaused(video.paused);
+				reporterRef.current = rep;
+			})
+			.catch(() => {});
 
 		const startHls = (Hls: HlsConstructor) => {
 			if (!Hls.isSupported()) {
@@ -318,6 +324,8 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 			let lastDisturbanceAt = Date.now();
 			let lastSwitchAt = Date.now();
 			let lastLevelIdx = -1;
+			let hasInitialLevel = false;
+			let hasLoadedMainFrag = false;
 			let retryDelayMs = 30_000;
 			let pendingStepUpAt: number | null = null;
 			let pendingStepUpTarget = -1;
@@ -325,9 +333,54 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 			const markDisturbance = () => {
 				lastDisturbanceAt = Date.now();
 			};
-			const onWaitingOrStalled = () => markDisturbance();
+			let stallTimer: ReturnType<typeof setTimeout> | null = null;
+			const onWaitingOrStalled = () => {
+				markDisturbance();
+				if (stallTimer) {
+					clearTimeout(stallTimer);
+				}
+				stallTimer = setTimeout(() => {
+					if (!video.paused) {
+						reporterRef.current?.recordError(1);
+					}
+				}, 500);
+			};
+			const onPlayingClearStall = () => {
+				if (stallTimer) {
+					clearTimeout(stallTimer);
+					stallTimer = null;
+				}
+				reporterRef.current?.setPaused(false);
+			};
 			video.addEventListener('waiting', onWaitingOrStalled);
 			video.addEventListener('stalled', onWaitingOrStalled);
+			video.addEventListener('playing', onPlayingClearStall);
+
+			hls.on(Hls.Events.FRAG_LOADED, (_evt, data) => {
+				if (!data?.frag || data.frag.type !== 'main' || data.frag.sn === 'initSegment') {
+					return;
+				}
+				hasLoadedMainFrag = true;
+				const stats = data.part?.stats ?? data.frag.stats;
+				const loadStart = stats?.loading?.start ?? 0;
+				const loadEnd = stats?.loading?.end ?? 0;
+				const elapsedSec = (loadEnd - loadStart) / 1000;
+				if (elapsedSec > 0 && Number.isFinite(elapsedSec)) {
+					if (data.part && data.part.duration > 0 && data.frag.duration > 0) {
+						// Normalize LL-HLS part download time to equivalent full-segment duration.
+						const normalized = (elapsedSec / data.part.duration) * data.frag.duration;
+						reporterRef.current?.recordDownloadDuration(normalized);
+					} else {
+						reporterRef.current?.recordDownloadDuration(elapsedSec);
+					}
+				}
+				if (hasLoadedMainFrag && hls.bandwidthEstimate > 0) {
+					reporterRef.current?.recordBandwidth(hls.bandwidthEstimate / 1000);
+				}
+				if (!dvrMode && typeof hls.latency === 'number' && Number.isFinite(hls.latency) && hls.latency >= 0) {
+					reporterRef.current?.recordLatency(hls.latency);
+				}
+			});
 
 			const sortedLevelsByQuality = () =>
 				hls.levels
@@ -409,6 +462,10 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 						pendingStepUpTarget = -1;
 					}
 				}
+				if (hasInitialLevel && data.level !== lastLevelIdx) {
+					reporterRef.current?.recordQualityChange();
+				}
+				hasInitialLevel = true;
 				lastLevelIdx = data.level;
 				lastSwitchAt = now;
 				// Once the Auto step-up reaches the top rung, re-enable ABR so it can
@@ -426,9 +483,13 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 				) {
 					markDisturbance();
 				}
+				if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
+					reporterRef.current?.recordError(1);
+				}
 				if (!data.fatal) {
 					return;
 				}
+				reporterRef.current?.recordError(1);
 				if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
 					hls.startLoad();
 				} else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
@@ -441,8 +502,13 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 				if (abrRecoverTimer !== null) {
 					clearInterval(abrRecoverTimer);
 				}
+				if (stallTimer) {
+					clearTimeout(stallTimer);
+					stallTimer = null;
+				}
 				video.removeEventListener('waiting', onWaitingOrStalled);
 				video.removeEventListener('stalled', onWaitingOrStalled);
+				video.removeEventListener('playing', onPlayingClearStall);
 			});
 		};
 
@@ -462,6 +528,8 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 
 		return () => {
 			cancelled = true;
+			reporterRef.current?.destroy();
+			reporterRef.current = null;
 			hlsRef.current?.destroy();
 			hlsRef.current = null;
 			ping.stop();
@@ -654,15 +722,18 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 							aria-label={title}
 							onPlaying={() => {
 								ping.start();
+								reporterRef.current?.setPaused(false);
 								setVideoPlaying(true);
 								setStarted(true);
 							}}
 							onPause={() => {
 								ping.stop();
+								reporterRef.current?.setPaused(true);
 								setVideoPlaying(false);
 							}}
 							onEnded={() => {
 								ping.stop();
+								reporterRef.current?.setPaused(true);
 								setVideoPlaying(false);
 							}}
 							onVolumeChange={() => {

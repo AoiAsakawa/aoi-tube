@@ -138,6 +138,7 @@ const initialServerStatusState = {
 	overallPeakViewerCount: 0,
 	versionNumber: '0.0.0',
 	streamTitle: '',
+	silentMode: false,
 	chatDisabled: false,
 	health: {
 		healthy: true,
