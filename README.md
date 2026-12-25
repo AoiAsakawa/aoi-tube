@@ -2,14 +2,14 @@
 
 # 🎬 AoiTube
 
-[![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Ant Design](https://img.shields.io/badge/Ant%20Design-6-0170FE?style=flat-square&logo=antdesign&logoColor=white)](https://ant.design/)
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.0-blue?style=flat-square)](https://github.com/AoiAsakawa/aoi-tube/releases)
+[![Version](https://img.shields.io/badge/Version-0.3.0--beta.7-blue?style=flat-square)](https://github.com/AoiAsakawa/aoi-tube/releases)
 
 **English** | [日本語](README.ja.md)
 
@@ -72,27 +72,31 @@ A customized fork of [Owncast](https://github.com/owncast/owncast).
 - **Automatic database backups** — scheduled, timestamped, retention-pruned, optional S3 upload
 - **One-command node migration** — `./aoitube -restoreFromS3` restores the newest backup on a fresh node
 
-### ⚡ Low-Latency Streaming (LL-HLS / WebRTC)
+### ⚡ Low-Latency Streaming (LL-HLS / WebRTC) & Encrypted Ingest
 | Protocol | Latency | Status |
 |-----------|------|---------|
 | LL-HLS | ~2–5s | ✅ Stable |
-| WebRTC | <1s | 🧪 Experimental |
+| WebRTC | <1s | 🧪 Experimental (on-demand, up to 1080p60) |
 
-- **fMP4 format** — LL-HLS uses forced sub-second (0.5s) segments
-- **Measured-latency badge** — the player badge shows real measured latency and resolution/fps once samples arrive (both LL-HLS and WebRTC)
-- **Automatic fallback** — the viewer player falls back to HLS when a WebRTC connection fails
-- **WebRTC requires one open UDP port** (default `52000`, set in **Admin → Stream protocol** or via `OWNCAST_WEBRTC_UDP_PORT`; it must be opened inbound in your firewall, and a port change takes effect after a server restart)
+- **Encrypted SRT ingest (AES-256)** — native pure-Go SRT listener (`core/srt`, default `9000/udp`) with passphrase-enforced encryption, public `streamid` (separate from the RTMP stream key), zero-transcode MPEG-TS→FLV remux, and live measured bitrate reporting
+- **Dedicated HLS media origin (`hlsBaseUrl`)** — optionally serve public `/hls/` and DVR traffic from a separate media hostname with single-source allowlist CORS while keeping admin silent-mode previews same-origin
+- **Unified playback switcher & PlayerChrome** — equal-width `[ LL-HLS | WebRTC ]` segmented pill in the status bar, shared `PlayerChrome` controls and `⚙` stream-info menu (no floating badges over video), and automatic HLS fallback on WebRTC failure
+- **On-demand WebRTC encoder** — spins up FFmpeg (constrained-baseline H.264 up to 1080p60 + stereo Opus) only when WebRTC viewers connect and stops automatically when idle
+- **Real-time Stream Health (`/admin/stream-health`)** — 15s rolling playback telemetry from both hls.js and WebRTC (`POST /api/metrics/playback`), working from 1 viewer including silent test broadcasts
+- **WebRTC requires one open UDP port** (default `52000`, set in **Admin → Video & Streaming Settings → Streaming Protocol** or via `OWNCAST_WEBRTC_UDP_PORT`; must be opened inbound in your firewall, and changes take effect after restart)
 
 ### 🇯🇵 Language & UI
+- **Aoi Azure — Midnight & Sky** design system with 3-mode **System / Dark / Light** theme (zero-FOUC `theme-init.js`), theme-adaptive 3-zone admin shell, and mobile live tabs
 - 5-language UI: Japanese, English, Simplified/Traditional Chinese, Korean (viewer + admin)
 - Random Japanese username generation
-- Unified chat management page, dark/light themes, cookie consent banner (GDPR)
+- Unified chat management page, antd-free viewer initial bundle (`<= 175 KB gz`), cookie consent banner (GDPR)
 
 ### 🛡️ Security & Operations
-- bcrypt password hashing, auth rate limiting, trusted-proxy IP validation
-- Server-side payment verification (webhook signatures, API/on-chain re-checks)
-- **RTMPS** — native TLS termination, no Stunnel/Nginx required
-- **Silent (test) stream mode** — stream without notifications; only admins/moderators can watch
+- bcrypt password hashing with SHA-256 verification cache (eliminates per-request CPU spikes), auth rate limiting, trusted-proxy IP validation
+- Server-side payment verification (webhook signatures, API/on-chain re-checks), 128-bit CSP nonces, `X-XSS-Protection: 0`, server-side FAQ/Tokushoho markdown sanitization
+- **Encrypted SRT (AES-256)** & **RTMPS** — native encrypted ingest without external proxies
+- **Cloudflare Access / Tunnel isolation** — supports running the admin panel behind a dedicated Access-protected hostname while keeping public playback on a separate origin
+- **Silent (test) stream mode** — stream without notifications; only admins/moderators can watch and report telemetry
 - **Session-scoped chat history** — viewers only see chat from the current stream session
 
 ---
@@ -101,12 +105,12 @@ A customized fork of [Owncast](https://github.com/owncast/owncast).
 
 | Category | Technology |
 |---------|------|
-| **Backend** | Go 1.25+, SQLite, sqlc |
+| **Backend** | Go 1.26+, SQLite, sqlc |
 | **Frontend** | Vite 8 + React Router, React 19, TypeScript 6, Ant Design 6, Zustand |
 | **Testing** | Vitest, Testing Library |
 | **Components** | Storybook v10 |
 | **Styling** | Tailwind CSS 4, SCSS |
-| **Streaming** | RTMP/RTMPS → FFmpeg → HLS / LL-HLS / WebRTC (Pion SFU) |
+| **Streaming** | SRT (AES-256) / RTMP / RTMPS → FFmpeg → HLS / LL-HLS (`hls.js`) / WebRTC (Pion SFU v4) |
 
 ---
 
@@ -118,9 +122,9 @@ A customized fork of [Owncast](https://github.com/owncast/owncast).
 | **LL-HLS** | ~2–5s | ✅ Stable | Low-latency HLS (fMP4, 1-second segments) |
 | **WebRTC** | <1s | 🧪 Experimental | Ultra-low latency (Pion SFU) |
 
-Protocols are configured in **Admin > Settings > Streaming Protocol**. See
+Protocols are configured in **Admin > Video & Streaming Settings > Streaming Protocol** (`/admin/config-video`). See
 [docs/streaming-and-archives.md](docs/streaming-and-archives.md) for operational details
-(WebRTC firewall requirements, recording, archives, storage).
+(encrypted SRT ingest, `hlsBaseUrl`, WebRTC firewall requirements, stream health telemetry, recording, archives, storage).
 
 ---
 
@@ -130,7 +134,7 @@ Protocols are configured in **Admin > Settings > Streaming Protocol**. See
 
 | Software | Version |
 |-------------|-----------|
-| Go | 1.25+ |
+| Go | 1.26+ |
 | FFmpeg | 4.1.5+ |
 | Node.js | 24+ |
 
@@ -228,7 +232,21 @@ When enabled, unauthenticated visitors cannot chat or play the stream.
 </details>
 
 <details>
-<summary><b>🔒 RTMPS (Encrypted Streaming) Setup</b></summary>
+<summary><b>🛡️ Encrypted SRT Ingest Setup (Recommended for OBS)</b></summary>
+
+AoiTube includes a native pure-Go SRT ingest server (`core/srt`, default `9000/udp`) enforcing AES-256 encryption.
+
+1. Open **Admin > Settings > Server Settings > SRT**
+2. Enable SRT, generate or enter a 10–79 character passphrase, and set a public `streamid` (separate from your RTMP stream key)
+3. Allow `9000/udp` inbound in your firewall
+4. In OBS, set **Service** to Custom and **Server** to:
+   `srt://your-stream-host:9000?streamid=<id>&passphrase=<passphrase>&pbkeylen=32&latency=400000`
+   (Recommended encoding: CBR `6,000 kbps`, keyframe interval `1–2s`, `59.94 fps`, B-frames `0`.)
+
+</details>
+
+<details>
+<summary><b>🔒 RTMPS (Encrypted RTMP) Setup</b></summary>
 
 This fork natively supports RTMPS. No Stunnel/Nginx required.
 

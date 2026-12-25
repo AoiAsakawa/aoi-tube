@@ -35,18 +35,22 @@ earthly +package --platform="linux/amd64"       # one architecture
 ## 3. Pre-release gates
 
 Run the full gate set described in [development.md](development.md):
-`go test ./...`, `go vet ./...`, and in `web/`: `npm test`, `npm run lint`,
-`npm run type-check`, `npm run check:i18n`. Then do a manual smoke test of the
-key flows (playback, chat, admin login).
+`gofmt -l $(git ls-files '*.go')` (must be empty), `go build ./...`,
+`go vet ./...`, `go test ./...`, and in `web/`: `npm test`, `npm run lint`,
+`npm run type-check`, `npm run check:i18n`, `npm run check:bundle`
+(`<= 175 KB gz`, antd-free viewer initial bundle). Then do a manual smoke test
+of the key flows (playback, chat, admin login, stream health).
 
 ## 4. Tag & release
 
 ```bash
-git tag v0.3.x
-git push origin v0.3.x
+git commit -S -m "chore(release): 0.3.x"
+git tag -s v0.3.x -m "AoiTube 0.3.x"
+git push origin main && git push origin v0.3.x
 ```
 
-Write release notes summarizing user-visible changes.
+Create a GitHub release (or `--prerelease` for beta tags) summarizing
+user-visible changes since the previous tag.
 
 ## 5. Deploying to a server (binary swap)
 

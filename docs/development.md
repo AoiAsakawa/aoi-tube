@@ -17,8 +17,9 @@ PPV), [payments.md](payments.md) (payment providers),
 
 ### Backend
 
-- **Go 1.25** (see `go.mod`) — single binary, HTTP server on `:8080`, RTMP
-  ingest on `:1935` (RTMPS optional on `:1936`).
+- **Go 1.26** (see `go.mod`) — single binary, HTTP server on `:8080`, RTMP
+  ingest on `:1935` (RTMPS optional on `:1936`), encrypted AES-256 SRT ingest
+  on `:9000/udp`.
 - **SQLite** via `mattn/go-sqlite3`. Type-safe queries are generated with
   **sqlc** from `db/schema.sql` + `db/query.sql` into `db/` (see
   `db/README.md`; sqlc is only needed when changing queries, not to build).
@@ -65,6 +66,8 @@ PPV), [payments.md](payments.md) (payment providers),
 | `core/chat/` | Chat server (WebSocket), event broadcast |
 | `core/transcoder/` | FFmpeg HLS and LL-HLS transcoding |
 | `core/rtmp/` | RTMP/RTMPS ingest |
+| `core/srt/` | Native pure-Go AES-256 encrypted SRT ingest (`gosrt`) |
+| `core/ingest/` | Generation-tracked ingest session coordinator (RTMP/RTMPS/SRT) |
 | `core/recording/` | Stream recording → VOD archives (manifests, event replay) |
 | `core/webrtc/` | WebRTC SFU and media pipeline |
 | `core/storageproviders/` | S3 storage for live HLS, archives, backups |
@@ -99,7 +102,7 @@ Inside `web/`:
 | `web/i18n/locales/` | The five translation catalogs |
 | `web/styles/` | Global SCSS: `globals.scss` (design tokens), `ant-overrides.scss`, `admin.scss` |
 | `web/utils/` | Client utilities and hooks (`use-config-resource.ts`, `server-status-context.tsx`, `apis.ts`) |
-| `web/scripts/` | `check-i18n-parity.mjs` |
+| `web/scripts/` | `check-i18n-parity.mjs`, `check-viewer-bundle.mjs` |
 | `web/stories/` | Storybook stories |
 
 ## Build & development commands
@@ -138,6 +141,7 @@ npm run lint         # eslint (npm run lint:fix to autofix)
 npm run type-check   # tsc --noEmit
 npm run format       # prettier
 npm run check:i18n   # 5-catalog parity gate (see i18n workflow)
+npm run check:bundle # viewer initial JS size gate (<= 175 KB gz, antd-free)
 npm run storybook    # Storybook dev server on :6006
 ```
 
@@ -157,27 +161,27 @@ CI (`.github/workflows/ci.yml`) runs `go test ./...`, `npm test`, and
 - **Japanese-first.** The UI is designed with Japanese as the primary
   language; `ja` is the source i18n catalog and the pre-render language. All
   user-facing text goes through `t('…')` — never hardcode strings.
-- **Dark theme is the default.** Both HTML shells ship
-  `data-theme="dark"` so there is no light flash before JS runs. The light
-  theme is applied by `:root[data-theme='light']` token overrides in
+- **Dark theme is the default (Aoi Azure — Midnight & Sky).** Both HTML shells
+  ship `data-theme="dark"` and run `web/public/theme-init.js` synchronously
+  before render to apply System/Dark/Light preference without flash (FOUC).
+  Light theme overrides live under `:root[data-theme='light']` in
   `web/styles/globals.scss`.
-- **Panel/field tokens** (dark values are the defaults; light overrides them):
+- **Panel/field tokens** (dark values are defaults; light overrides them):
   `--color-panel-bg`, `--color-panel-bg-alt`, `--color-panel-bg-deep`,
   `--color-panel-text`, `--color-panel-text-muted`, `--color-panel-border`,
   `--color-panel-border-soft`, `--color-field-bg`, `--color-field-border`,
-  `--color-field-placeholder`, plus `--color-panel-bg-translucent` for
-  glass surfaces. Use these in component SCSS instead of literal colors so
-  both themes work.
-- **antd theme switching.** `ConfigProvider` follows the site theme
-  (`web/utils/theme-store.ts`): dark → `darkAlgorithm` + site colors, light →
-  `defaultAlgorithm`. This styles antd-rendered UI (modals, selects, pickers)
-  that SCSS overrides can't reach.
-- **Brand purple** `--theme-color-action` doubles as a button background —
-  don't repurpose it for body links. Readable link text on panels uses
-  `--color-panel-link` (lavender on dark, brand purple on light).
+  `--color-field-placeholder`. Use these in component SCSS instead of literal
+  colors so both themes work.
+- **antd theme switching & 3-zone admin shell.** `ConfigProvider`
+  (`web/src/AntdProvider.tsx`) switches `darkAlgorithm`/`defaultAlgorithm` and
+  `Menu` tokens with `theme-store.ts`, keeping the admin sidebar theme-adaptive
+  (Midnight Navy in dark, Sky White in light) with `autoInsertSpace: false` for
+  clean Japanese button labels.
+- **Aoi Azure accent** `--theme-color-action` (`#2164CE` dark / `#1D4ED8` light)
+  doubles as a primary button background — use `--color-panel-link` (`#7FB5FF`
+  dark / `#1D4ED8` light) for readable links on panels.
 - **Intentionally theme-invariant:** Super Chat tier colors (JPY-based tier
-  cards), screen-effect colors, and the brand purple do not change with the
-  theme.
+  cards), screen-effect colors, and the LIVE pill red (`#DC2626`).
 - **Radius/shadow scale:** `--radius-sm` (badges/chips), `--radius-md`
   (cards/inputs — aliases the themable `--theme-rounded-corners`),
   `--radius-lg` (hero panels/player), `--radius-pill` (pills), and
@@ -286,14 +290,15 @@ the parity gate keeps them safe to accept.
 
 Verified-in-code footguns worth knowing before you hit them:
 
-1. **Access tokens ride HLS requests via hls.js `xhrSetup`.** Token-gated
-   streams (silent mode, auth-required, PPV archives) need `?accessToken=` on
-   every playlist/segment fetch. The players decorate URLs in the `Hls`
-   `xhrSetup` callback for same-origin `/hls/` and `/api/archives/` only (never
-   external CDN hosts) — see `OwncastPlayer.tsx` / `VodPlayer.tsx`. Plain
-   `<img>`/`fetch` bypass `xhrSetup`, so build those URLs with `withAccessToken`.
-   (video.js and its `videojs.Vhs.xhr` hook object were removed with the player
-   rewrite.)
+1. **Access tokens ride HLS requests via hls.js `xhrSetup` — never append random cachebusters.**
+   Token-gated streams (silent mode, auth-required, PPV archives) need `?accessToken=` on
+   playlist/segment fetches for the window origin or configured `hlsBaseUrl` origin only
+   (never unrelated external hosts) — see `OwncastPlayer.tsx` / `VodPlayer.tsx`. Do **not**
+   append random query params like `cachebust`: `gohlslib` copies query strings verbatim
+   onto `#EXT-X-MAP` (`init.mp4`), `#EXT-X-PART`, and `#EXT-X-PRELOAD-HINT` URIs, causing
+   repeated init refetches and broken preload hints. Server-side `sanitizeHLSQuery()` in
+   `core/transcoder/llhlsMuxer.go` also strips everything except `_HLS_msn`, `_HLS_part`,
+   `_HLS_skip`, and `accessToken`. Plain `<img>`/`fetch` bypass `xhrSetup`, so use `withAccessToken`.
 2. **antd renames Select internals between majors.** v6 renamed
    `.ant-select-selector` → `.ant-select-input` and the selection
    item/placeholder → `.ant-select-content` / `.ant-select-placeholder`;

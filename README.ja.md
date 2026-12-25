@@ -2,14 +2,14 @@
 
 # 🎬 AoiTube
 
-[![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Ant Design](https://img.shields.io/badge/Ant%20Design-6-0170FE?style=flat-square&logo=antdesign&logoColor=white)](https://ant.design/)
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.0-blue?style=flat-square)](https://github.com/AoiAsakawa/aoi-tube/releases)
+[![Version](https://img.shields.io/badge/Version-0.3.0--beta.7-blue?style=flat-square)](https://github.com/AoiAsakawa/aoi-tube/releases)
 
 [English](README.md) | **日本語**
 
@@ -72,27 +72,31 @@
 - **データベースの自動バックアップ** — スケジュール実行、タイムスタンプ付与、保持数での自動削除、S3 アップロード(任意)
 - **ワンコマンドでのノード移行** — 新しいノードで `./aoitube -restoreFromS3` を実行すると最新のバックアップから復元
 
-### ⚡ 低遅延配信(LL-HLS / WebRTC)
+### ⚡ 低遅延配信(LL-HLS / WebRTC)&暗号化入力
 | プロトコル | 遅延 | 状態 |
 |-----------|------|---------|
 | LL-HLS | 約 2〜5 秒 | ✅ 安定版 |
-| WebRTC | 1 秒未満 | 🧪 実験的 |
+| WebRTC | 1 秒未満 | 🧪 実験的(オンデマンド・最大 1080p60) |
 
-- **fMP4 フォーマット** — LL-HLS では 0.5 秒(サブ秒)セグメントを強制使用
-- **実測レイテンシバッジ** — プレイヤーのバッジに、計測が集まり次第、実測遅延と解像度/fps を表示(LL-HLS・WebRTC 両対応)
-- **自動フォールバック** — WebRTC 接続に失敗した場合、視聴者プレイヤーは HLS へ自動的に切り替わります
-- **WebRTC には開放された UDP ポートが 1 つ必要**(デフォルト `52000`、**管理画面 → 配信プロトコル** または `OWNCAST_WEBRTC_UDP_PORT` で変更可能。ファイアウォールでこのポートの inbound 開放が必須。ポート変更はサーバー再起動後に反映)
+- **暗号化 SRT 入力(AES-256)** — pure-Go の SRT 受信サーバー(`core/srt`、既定 `9000/udp`)を内蔵。パスフレーズ必須の暗号化・公開 `streamid`(RTMP ストリームキーとは別)・無変換 MPEG-TS→FLV リマックス・実測ビットレート表示に対応
+- **専用 HLS 配信オリジン(`hlsBaseUrl`)** — 公開 `/hls/` と DVR 配信を別オリジンへ分離し、単一ソース allowlist CORS を付与。管理者プレビューのサイレント視聴は同一オリジンを維持
+- **統一セグメント切替ピル & PlayerChrome** — ステータスバーに同幅の `[ LL-HLS | WebRTC ]` 切替ピルを配置。映像上の浮遊バッジを廃し、共通 `PlayerChrome` の `⚙` メニューへストリーム情報を統合、WebRTC 失敗時は自動で HLS へ復帰
+- **オンデマンド WebRTC エンコーダー** — WebRTC 視聴者が接続した時だけ constrained-baseline H.264(最大 1080p60)+ ステレオ Opus を起動し、視聴者 0 人時は自動停止
+- **リアルタイム配信状態(`/admin/stream-health`)** — hls.js / WebRTC 双方から `POST /api/metrics/playback` で 15 秒ローリング集計。視聴者 1 人のテスト(サイレント)配信でも動作
+- **WebRTC には開放された UDP ポートが 1 つ必要**(デフォルト `52000`、**管理画面 → 動画・配信設定 → 配信プロトコル** または `OWNCAST_WEBRTC_UDP_PORT` で変更可能。ファイアウォールでの inbound 開放が必須、変更はサーバー再起動後に反映)
 
 ### 🇯🇵 言語&UI
+- **Aoi Azure — Midnight & Sky** デザインシステム: 3 択(**System / Dark / Light**、ゼロ FOUC `theme-init.js`)、テーマ連動 3 ゾーン管理シェル、モバイル配信時タブ
 - 5 言語対応 UI: 日本語・英語・簡体字中国語・繁体字中国語・韓国語(視聴者画面+管理画面)
 - 日本語のランダムユーザー名生成
-- 統合チャット管理ページ、ダーク/ライトテーマ、Cookie 同意バナー(GDPR)
+- 統合チャット管理ページ、antd 非混入の軽量視聴者初期バンドル(`<= 175 KB gz`)、Cookie 同意バナー(GDPR)
 
 ### 🛡️ セキュリティ&運用
-- bcrypt によるパスワードハッシュ化、認証のレート制限、信頼済みプロキシの IP 検証
-- サーバーサイドでの決済検証(Webhook 署名、API/オンチェーンでの再確認)
-- **RTMPS** — TLS 終端をネイティブ対応、Stunnel/Nginx 不要
-- **サイレント(テスト)配信モード** — 通知を出さずに配信し、管理者/モデレーターのみ視聴可能
+- bcrypt 検証キャッシュ(サイレント視聴時の CPU スパイク解消)、認証レート制限、信頼済みプロキシ IP 検証
+- サーバーサイド決済検証(Webhook 署名、API/オンチェーン再確認)、128-bit CSP nonce、`X-XSS-Protection: 0`、FAQ/特商法 Markdown のサーバー側サニタイズ
+- **暗号化 SRT(AES-256)** & **RTMPS** — 外部プロキシ不要のネイティブ暗号化入力
+- **Cloudflare Access / Tunnel による管理画面分離** — 管理画面を専用 Access 保護ホストで運用し、公開視聴と分離可能
+- **サイレント(テスト)配信モード** — 通知を出さずに配信し、管理者/モデレーターのみ視聴・計測送信可能
 - **セッション単位のチャット履歴** — 視聴者には現在の配信セッションのチャットのみ表示
 
 ---
@@ -101,12 +105,12 @@
 
 | カテゴリ | 技術 |
 |---------|------|
-| **バックエンド** | Go 1.25+、SQLite、sqlc |
+| **バックエンド** | Go 1.26+、SQLite、sqlc |
 | **フロントエンド** | Vite 8 + React Router、React 19、TypeScript 6、Ant Design 6、Zustand |
 | **テスト** | Vitest、Testing Library |
 | **コンポーネント** | Storybook v10 |
 | **スタイリング** | Tailwind CSS 4、SCSS |
-| **配信** | RTMP/RTMPS → FFmpeg → HLS / LL-HLS / WebRTC(Pion SFU) |
+| **配信** | SRT(AES-256)/ RTMP / RTMPS → FFmpeg → HLS / LL-HLS(`hls.js`)/ WebRTC(Pion SFU v4) |
 
 ---
 
@@ -118,8 +122,8 @@
 | **LL-HLS** | 約 2〜5 秒 | ✅ 安定版 | 低遅延 HLS(fMP4、1 秒セグメント) |
 | **WebRTC** | 1 秒未満 | 🧪 実験的 | 超低遅延(Pion SFU) |
 
-プロトコルは **管理画面 > 設定 > 配信プロトコル** で設定します。運用の詳細
-(WebRTC のファイアウォール要件、録画、アーカイブ、ストレージ)は
+プロトコルは **管理画面 > 動画・配信設定 > 配信プロトコル**(`/admin/config-video`)で設定します。運用の詳細
+(暗号化 SRT 入力、`hlsBaseUrl`、WebRTC のファイアウォール要件、配信状態テレメトリ、録画、アーカイブ、ストレージ)は
 [docs/streaming-and-archives.md](docs/streaming-and-archives.md) を参照してください。
 
 ---
@@ -130,7 +134,7 @@
 
 | ソフトウェア | バージョン |
 |-------------|-----------|
-| Go | 1.25+ |
+| Go | 1.26+ |
 | FFmpeg | 4.1.5+ |
 | Node.js | 24+ |
 
@@ -224,6 +228,20 @@ Stripe、Metamask、Ko-fi、Doneru の各設定)。設定手順、Webhook URL、
 
 管理画面 > チャット設定 で「チャット参加にソーシャル認証を必須にする」を有効にします。
 有効にすると、未認証の訪問者はチャットも配信の再生もできなくなります。
+
+</details>
+
+<details>
+<summary><b>🛡️ 暗号化 SRT 入力の設定(OBS 推奨)</b></summary>
+
+pure-Go の SRT 受信サーバー(`core/srt`、既定 `9000/udp`)で AES-256 暗号化配信を直接受け付けます。
+
+1. 管理画面 > 設定 > サーバー設定 > SRT を開く
+2. SRT を有効化し、10〜79 文字のパスフレーズを生成または入力し、公開 `streamid`(RTMP ストリームキーとは別)を設定
+3. ファイアウォールで `9000/udp` の inbound を開放
+4. OBS で **サービス** をカスタム、**サーバー** に以下を設定:
+   `srt://your-stream-host:9000?streamid=<id>&passphrase=<passphrase>&pbkeylen=32&latency=400000`
+   (推奨エンコード設定: CBR `6,000 kbps`、キーフレーム間隔 `1〜2 秒`、`59.94 fps`、B-frames `0`)
 
 </details>
 

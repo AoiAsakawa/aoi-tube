@@ -26,21 +26,21 @@ func GetVideoPlaybackMetrics(w http.ResponseWriter, r *http.Request) {
 		MaximumDownloadDuration []metrics.TimestampedValue `json:"maximumSegmentDownloadDuration"`
 		MinimumDownloadDuration []metrics.TimestampedValue `json:"minimumSegmentDownloadDuration"`
 
-		SlowestDownloadRate  []metrics.TimestampedValue `json:"minPlayerBitrate"`
-		MedianDownloadRate   []metrics.TimestampedValue `json:"medianPlayerBitrate"`
-		HighestDownloadRater []metrics.TimestampedValue `json:"maxPlayerBitrate"`
-		AvailableBitrates    []int                      `json:"availableBitrates"`
-		HasPassthrough       bool                       `json:"hasPassthrough"`
-		SourceBitrate        int                        `json:"sourceBitrate"`
-		SegmentLength        int                        `json:"segmentLength"`
-		Representation       int                        `json:"representation"`
-		Online               bool                       `json:"online"`
-		SilentMode           bool                       `json:"silentMode"`
-		ActiveViewers        int                        `json:"activeViewers"`
-		ReportingViewers     int                        `json:"reportingViewers"`
-		State                string                     `json:"state"`
+		SlowestDownloadRate  []metrics.TimestampedValue      `json:"minPlayerBitrate"`
+		MedianDownloadRate   []metrics.TimestampedValue      `json:"medianPlayerBitrate"`
+		HighestDownloadRater []metrics.TimestampedValue      `json:"maxPlayerBitrate"`
+		AvailableBitrates    []int                           `json:"availableBitrates"`
+		HasPassthrough       bool                            `json:"hasPassthrough"`
+		SourceBitrate        int                             `json:"sourceBitrate"`
+		SegmentLength        int                             `json:"segmentLength"`
+		Representation       int                             `json:"representation"`
+		Online               bool                            `json:"online"`
+		SilentMode           bool                            `json:"silentMode"`
+		ActiveViewers        int                             `json:"activeViewers"`
+		ReportingViewers     int                             `json:"reportingViewers"`
+		State                string                          `json:"state"`
 		Current              metrics.CurrentPlaybackSnapshot `json:"current"`
-		UpdatedAt            time.Time                  `json:"updatedAt"`
+		UpdatedAt            time.Time                       `json:"updatedAt"`
 	}
 
 	bitrateSet := map[int]struct{}{}

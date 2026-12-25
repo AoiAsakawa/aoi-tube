@@ -19,9 +19,9 @@ const (
 )
 
 var (
-	ErrFLVTagTooLarge  = errors.New("flv tag exceeds maximum allowed size")
-	ErrFLVInvalidHdr   = errors.New("invalid flv header")
-	ErrFLVInvalidPrev  = errors.New("invalid flv previous tag size")
+	ErrFLVTagTooLarge = errors.New("flv tag exceeds maximum allowed size")
+	ErrFLVInvalidHdr  = errors.New("invalid flv header")
+	ErrFLVInvalidPrev = errors.New("invalid flv previous tag size")
 )
 
 // FLVTag holds one complete, boundary-validated FLV tag (header + payload +

@@ -61,9 +61,9 @@ export default function EditInstanceDetails() {
 
 	return (
 		<div className="edit-server-details-container">
-			{/* The internal Basic auth password is managed by the auth proxy and
-			    must not be edited here — changing it locks the admin out. Login
-			    passwords and keys live on the login-settings page instead. */}
+			{/* The internal Basic auth password is managed by the upstream auth proxy
+			    (e.g. Cloudflare Access) and must not be edited here — changing it
+			    breaks proxy-to-origin authentication. */}
 			<TextFieldWithSubmit
 				fieldName="ffmpegPath"
 				{...TEXTFIELD_PROPS_FFMPEG}

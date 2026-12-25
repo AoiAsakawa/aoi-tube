@@ -286,10 +286,6 @@ func Start() error {
 	http.HandleFunc("/api/admin/storage/usage", middleware.RequireAdminAuth(admin.GetStorageUsage))
 	http.HandleFunc("/api/admin/storage/cleanup", middleware.RequireAdminAuth(admin.CleanupStorage))
 
-	// Latest Authelia one-time code from the local notification file, so the
-	// admin login-settings UI can complete identity verification without email
-	http.HandleFunc("/api/admin/authelia/onetimecode", middleware.RequireAdminAuth(admin.GetAutheliaOneTimeCode))
-
 	// Disable chat user join messages
 	http.HandleFunc("/api/admin/config/chat/joinmessagesenabled", middleware.RequireAdminAuth(admin.SetChatJoinMessagesEnabled))
 

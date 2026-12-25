@@ -2,7 +2,7 @@
 
 このファイルはClaude AI（Claude Code等）がAoiTubeのコードベースを理解するためのコンテキストを提供します。コード・コミットメッセージ・ドキュメントは英語で統一します（例外はこのファイル、README.ja.md、i18n/ローカライズ資産のみ）。
 
-> **バージョン**: 0.3.0（ベースは Owncast v0.1.1 + v0.2.5からの選択的移植）
+> **バージョン**: 0.3.0-beta.7（ベースは Owncast v0.1.1 + v0.2.5からの選択的移植）
 
 ## プロジェクト概要
 
@@ -27,10 +27,10 @@ AoiTubeはセルフホスト型のライブストリーミングサーバーで�
 
 ## 技術スタック
 
-- **バックエンド**: Go 1.25、SQLite（sqlc）、aws-sdk-go-v2（S3/R2）、Pion WebRTC v4（moduleパス: `github.com/aoiasakawa/aoitube`）
-- **フロントエンド**: Vite 8（rolldown）/ React 19 / TypeScript 6 / react-router 7 / Ant Design 6.5 / Zustand / react-i18next / hls.js（プレイヤーエンジン、**video.jsは撤去**）
+- **バックエンド**: Go 1.26、SQLite（sqlc）、aws-sdk-go-v2（S3/R2）、Pion WebRTC v4、gosrt v0.15（AES-256 SRT）（moduleパス: `github.com/aoiasakawa/aoitube`）
+- **フロントエンド**: Vite 8（rolldown）/ React 19 / TypeScript 6 / react-router 7 / Ant Design 6 / Zustand / react-i18next / hls.js（プレイヤーエンジン、**video.jsは撤去**）
 - **テスト**: Vitest 4 / Testing Library / Storybook 10（react-viteフレームワーク）
-- **ストリーミング**: RTMP/RTMPS入力 → FFmpeg → HLS/LL-HLS出力 + WebRTC再エンコードtee
+- **ストリーミング**: SRT（AES-256）/ RTMP / RTMPS 入力 → FFmpeg → HLS / LL-HLS 出力 + オンデマンド WebRTC 1080p60 tee
 - **リンタ**: ESLint 10（flat config）+ Prettier、golangci-lint v2
 
 ## ディレクトリ構成
@@ -45,7 +45,9 @@ AoiTubeはセルフホスト型のライブストリーミングサーバーで�
 │   ├── transcoder/        # FFmpeg（transcoder.go=HLS、llhls.go=LL-HLS）
 │   ├── recording/         # 録画・アーカイブ（recorder.go、S3オフロード）
 │   ├── storageproviders/  # s3Storage.go(ライブHLS)+archiveS3.go(アーカイブ/バックアップ)
-│   ├── webrtc/            # SFU + メディアパイプライン
+│   ├── webrtc/            # オンデマンドSFU（最大1080p60）+ FLV GOPキャッシュ
+│   ├── srt/               # pure-Go AES-256暗号化SRT受信（gosrt）
+│   ├── ingest/            # 世代管理付き入力セッション調整（RTMP/RTMPS/SRT）
 │   ├── rtmp/              # RTMP/RTMPS受信
 │   └── backup.go          # 自動バックアップスケジューラ
 ├── controllers/            # HTTPハンドラ（admin/ = 管理API、auth/ = 認証）
@@ -61,7 +63,9 @@ AoiTubeはセルフホスト型のライブストリーミングサーバーで�
 
 ## 管理画面メニュー構成
 
-ホーム / **配信・アーカイブ**（配信状態・アーカイブ・動画・配信設定[画質/**配信プロトコル**=外部配信ソース・WebRTC/録画]）/ **視聴者・チャット**（視聴者統計・チャット管理・**ユーザー管理**[認証履歴・モデレーター・統合・**コイン管理**]・絵文字・チャット設定。チャット無効時は統計+設定のみ）/ **購入・収益**（購入管理・**コイン設定**・PayPay/PayPal/Stripe/Metamask/Ko-fi/Doneru設定・特商法・FAQ）/ 設定（一般[**配信スケジュール**]・サーバー[RTMPS/ストレージ/バックアップ]・ソーシャル・認証・通知[サイレントモード]・ログイン）/ **連携・API**（Webhook・アクセストークン・外部アクション・**Fediverseグループ**[フォロワー/ソーシャルアクション=有効時のみ・Fediverse設定=専用ページ、旧: 通知内カード]）/ **システム**（ハードウェア・ログ）
+テーマ連動の 3 ゾーン構成（Dark `#111B2E` / Light `#FFFFFF`、左 3px アクセントバー＋ネスト 1px ガイド線、下部固定フッターにヘルプ / ログアウト `/cdn-cgi/access/logout` / バージョン）。ヘッダにはテスト配信中の `TEST` バッジと `プレビューを表示` ボタンを表示:
+
+ホーム / **配信**（常時展開: 配信状態・アーカイブ・動画・配信設定[画質/**配信プロトコル**=標準HLS/LL-HLS/外部ソース/WebRTC+統計統合/録画]）/ **コミュニティ**（視聴者・チャット[視聴者統計・チャット管理・**ユーザー管理**・絵文字・チャット設定]・購入・収益[購入管理・コイン設定・決済プロバイダ各種・特商法・FAQ]）/ **管理**（設定[一般・サーバー(RTMPS/SRT/hlsBaseUrl/ストレージ/バックアップ)・ソーシャル・認証・通知]・連携・API[Webhook・アクセストークン・外部アクション・Fediverse]・システム[ハードウェア・ログ]）。旧 Authelia 用 `/admin/login-settings` は削除し、`/admin/config/server` へリダイレクト。
 
 **【重要】管理画面はfile-based routingではない**: 新規ページは `web/pages/admin/*.tsx` を作るだけでは表示されず、**`web/src/routes/admin.tsx` のルートテーブルにimport+`{ path, element }` の登録が必須**（未登録だとナビのリンクが別ページにフォールバックする。config-coins追加時に踏んだ）。
 
@@ -77,7 +81,7 @@ cd web && npm run dev               # フロント開発サーバー（:3000、�
 
 # ゲート（コミット/デプロイ前に全部）
 go build ./... && go vet ./... && go test ./...
-cd web && npx tsc --noEmit && npx eslint . && npx vitest run && npm run check:i18n
+cd web && npx tsc --noEmit && npx eslint . && npx vitest run && npm run check:i18n && npm run check:bundle
 ```
 
 - **バージョン更新**: `config/constants.go` の `StaticVersionNumber`
@@ -85,7 +89,7 @@ cd web && npx tsc --noEmit && npx eslint . && npx vitest run && npm run check:i1
 - デプロイ・リリース手順は `docs/release.md`、バックアップ・移行は `docs/backup-and-migration.md` 参照
 - **デプロイは `build/deploy.sh`**: 設定はリポジトリ直下の `.deploy.env`（gitignore済み。サーバーのアドレスを含むのでコミットしない）。配信中なら中止（`--force`で続行）→ `aoitube.new` を転送しサーバー上で `-version` を実行して動くことを確認 → バックアップ・入れ替え・再起動（30秒応答が無ければ自動で前の版に戻す）→ 古いバックアップ掃除 → 公開URLでHTMLが参照する全バンドルが200か確認。`--skip-checks` でゲート省略、`--skip-web` でフロント再ビルド省略
 - **古いHTMLが残っても壊れない2つの仕組み**（CDNがHTMLをキャッシュしていて、デプロイ後にトップが真っ白になった事故への対策）: ①`bundleWeb.sh` は直近14日・最大20MBぶんの**過去ビルドのバンドルを `static/web/assets` に残す**（ハッシュ名なので衝突しない。同じcloneで続けてビルドした場合のみ効く。`AOITUBE_KEEP_OLD_ASSETS_DAYS=0` で無効）②`web/public/asset-recovery.js`（両方のHTMLシェルの `<head>` で最初に読む固定名の素のスクリプト）が、`/assets/` 配下のscript/stylesheetの読み込み失敗と `vite:preloadError` を捕まえ、`?_fresh=…` を付けて**1回だけ**読み直す。テストは `web/tests/assetRecovery.test.ts`。**名前固定のスクリプト（asset-recovery.js・theme-init.js・serviceWorker.js）のブラウザキャッシュは1時間**（`utils.GetCacheDurationSecondsForPath`。`/assets/` 配下のハッシュ付きだけ30日＋`immutable`。以前は `.js`/`.css` 一律30日で、固定名のファイルを変えても届くまで最大30日かかった）
-- **2026-12 モダン化・ブラッシュアップで追加した設計原則**: ①**ゼロFOUCテーマ初期化＋3択（System/Dark/Light）**: `web/public/theme-init.js`（CSP準拠の固定名外部スクリプト、`asset-recovery.js` 直後で同期実行）が `localStorage['owncastTheme']` または `prefers-color-scheme` から `data-theme` と `color-scheme` を描画前に解決。`utils/theme-store.ts` は `system` 時に `matchMedia` 変更をリアルタイム追従し、`web/tests/themeStore.test.ts` が検証 ②**単一マウント `ChatHost`＋モバイルライブ内タブ**: `Content.tsx` が遅延importした `Sidebar`（`ChatHost`）を1箇所だけマウントし、PC（≥1024px）は右固定ドック、狭幅配信中（終了猶予 `GOODBYE_STATE` 含む）は動画直下の軽量ARIAタブ（チャット / 概要 / 過去の配信）で切り替える。非表示時は `inert` + `visibility: hidden` でVirtuoso計測・再マウントを防止し、オフライン初回ロードにはチャット/Slateを引き込まない ③**セキュリティヘッダー**: `router/middleware/headers.go` は非推奨の `X-XSS-Protection: 1; mode=block` を `0` に更新。`Dockerfile` ランタイムは `alpine:3.21` ④**日本語フォント**: `@fontsource/poppins` を廃止し、`Inter Variable`＋OS日本語システムフォントスタックを使用。チャット入力は `isComposing` / `keyCode===229` でIME誤送信を防止
+- **2026-12 v0.3.0-beta.7 で追加した設計原則**: ①**ゼロFOUCテーマ初期化＋3択（System/Dark/Light）**: `web/public/theme-init.js` が描画前に `data-theme` を解決し、デザインシステムは **Aoi Azure — Midnight & Sky**（`#0B1120`/`#111B2E`/`#2164CE`/`#7FB5FF`）へ刷新 ②**暗号化SRT & `hlsBaseUrl` 分離**: `core/srt`（AES-256、`9000/udp`）＋ `core/ingest` 世代管理。公開 `/hls/` は専用オリジン `hlsBaseUrl`＋単一ソースCORS（管理者プレビューは同一オリジン維持）。`decorateHlsUrl` には `cachebust` を付けない（`gohlslib` が `#EXT-X-MAP`/`#EXT-X-PART`/`#EXT-X-PRELOAD-HINT` へ転写するため。サーバー側 `sanitizeHLSQuery()` でも除去）③**統一プレイヤー & リアルタイム配信状態**: ステータスバーの同幅 `[ LL-HLS | WebRTC ]` セグメント切替・`PlayerChrome` `⚙` メニュー統一（旧 `ProtocolBadge` 削除）・共通 `playWithFallback`・`playbackReporter.ts`（dynamic import）→ `POST /api/metrics/playback`（15秒履歴ティック＋45秒TTLスナップショット＋1人から健全性判定）④**バンドルゲート**: `npm run check:bundle` が視聴者初期 JS **`<= 175 KB gz`**（antd非混入）を強制 ⑤**セキュリティ**: bcrypt成功キャッシュ・128-bit CSP nonce・`X-XSS-Protection: 0`・FAQ/特商法サーバー側Markdownサニタイズ・`silentMode` 厳密 allowlist（`private, no-store`）
 - 合成RTMPテスト入力例: `ffmpeg -re -f lavfi -i testsrc2 ... -f flv rtmp://localhost:1935/live/<streamkey>`（`test/ocTestStream.sh` 参照）
 
 ## 機能リファレンス（キー実装と設定キー）

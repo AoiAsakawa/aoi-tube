@@ -60,11 +60,11 @@ func TestLLHLSPartTargetStableAt490ms(t *testing.T) {
 			}
 
 			var (
-				seen       = map[string]bool{}
-				mu         sync.Mutex
-				stopPoll   = make(chan struct{})
-				pollDone   = make(chan struct{})
-				videoPath  string
+				seen      = map[string]bool{}
+				mu        sync.Mutex
+				stopPoll  = make(chan struct{})
+				pollDone  = make(chan struct{})
+				videoPath string
 			)
 			go func() {
 				defer close(pollDone)

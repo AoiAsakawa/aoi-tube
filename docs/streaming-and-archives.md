@@ -6,28 +6,56 @@ fork.
 
 ## Stream protocols
 
-Configured in **Admin > Settings > Streaming Protocol** (`/admin/config-stream-protocol`).
+Configured in **Admin > Video & Streaming Settings > Streaming Protocol** (`/admin/config-video`).
 
 | Protocol | Latency | Notes |
 |----------|---------|-------|
-| HLS | 10–30 s | Default. Always available. |
-| LL-HLS | ~2–5 s | fMP4 (`.m4s`), segment length forced to 1 second. |
-| WebRTC | <1 s | Experimental Pion SFU. Off by default. |
+| HLS | 10–30 s | Default. Standard HTTP streaming. |
+| LL-HLS | ~2–5 s | In-memory gohlslib v2 fMP4 (`.m4s`), with `sanitizeHLSQuery()` stripping unknown query params so `init.mp4`/part URLs stay cache-stable. |
+| WebRTC | <1 s | Experimental Pion SFU. **On-demand** encoder up to 1080p60 (zero FFmpeg when idle). |
 
-The player shows a protocol badge with an expected latency estimate; once enough samples
-arrive it switches to the **measured** latency plus the actual resolution/framerate
-(e.g. `2.8s · 1080p60`). LL-HLS latency is derived from segment program-date-time against a
-skew-corrected clock; WebRTC latency is estimated from `getStats()` round-trip time and
-jitter-buffer delay, so it is a lower bound (server-side encode delay is invisible to the
-client).
+When multiple playback protocols are enabled, the viewer status bar renders an equal-width
+`[ LL-HLS | WebRTC ]` segmented switcher. Both players share `PlayerChrome` (no floating
+badge over video) and surface protocol, resolution/fps, bitrate, and estimated latency
+inside the `⚙` settings menu. LL-HLS latency comes from `hls.js`; WebRTC latency is
+estimated from `getStats()` round-trip time and jitter-buffer delay (a lower bound, since
+server-side encode delay is invisible to the client).
+
+### Encrypted SRT ingest (AES-256)
+
+AoiTube ships a native pure-Go SRT ingest server (`core/srt`, `gosrt`) enforcing AES-256
+encryption (`pbkeylen=32`, 10–79 char passphrase) and a public `streamid` separate from the
+RTMP stream key.
+
+- Configure in **Admin > Settings > Server Settings > SRT** (default UDP port `9000`).
+- Open `9000/udp` inbound in your firewall.
+- OBS URL format:
+  `srt://your-stream-host:9000?streamid=<id>&passphrase=<passphrase>&pbkeylen=32&latency=400000`
+- Recommended OBS encoder settings: CBR `6,000 kbps`, keyframe interval `1–2 s`, `59.94 fps`,
+  B-frames `0`.
+- Inbound video bitrate is updated live every 5 seconds from SRT receiver stats
+  (`MbpsRecvRate` minus audio bitrate).
+- Ingest lifecycle is coordinated with RTMP/RTMPS through the generation-tracked session
+  manager (`core/ingest`) to prevent reconnect teardown races.
+
+### Dedicated HLS media origin (`hlsBaseUrl`)
+
+Configure an optional dedicated public origin for `/hls/` and `/hls/dvr/` delivery in
+**Admin > Settings > Server Settings** (`hlsBaseUrl`, e.g. `https://media.example.com`).
+
+- Public viewers receive `hlsBaseUrl` on `/api/config` and fetch playlists/segments from
+  that origin with single-source allowlist CORS (`controllers/hls.go`).
+- Authenticated admin requests omit `hlsBaseUrl` so silent-mode previews stay same-origin.
+- Serving `/hls/` over HTTP/2 + TCP BBR with `Alt-Svc: clear` avoids QUIC/HTTP3 head-of-line
+  stalls on some JP/international routes.
 
 ### WebRTC requirements
 
 - **One UDP port must be open to the world.** All WebRTC media is multiplexed onto a
-  single fixed UDP port — default `52000`. Set it on the **Stream protocol** settings page
-  (Admin → Settings → Stream protocol → *WebRTC UDP port*), or override it with the
-  `OWNCAST_WEBRTC_UDP_PORT` environment variable (the env var wins when set). If the port
-  is blocked, viewers hang on a "connecting" spinner.
+  single fixed UDP port — default `52000`. Set it on the **Streaming Protocol** tab
+  (Admin → Video & Streaming Settings → Streaming Protocol → *WebRTC UDP port*), or override
+  it with `OWNCAST_WEBRTC_UDP_PORT` (the env var wins when set). If the port is blocked,
+  the player automatically falls back to HLS after a 10-second watchdog.
 
   ```bash
   sudo ufw allow 52000/udp
@@ -39,12 +67,29 @@ client).
 - WebRTC media cannot be proxied through Cloudflare; browsers connect directly to the
   server's IP on that port.
 - Defaults: Google STUN (`stun:stun.l.google.com:19302`), no TURN, max 50 concurrent
-  WebRTC viewers (both configurable on the protocol settings page).
-- Viewers opt in via a "low latency mode" toggle on the player. If the WebRTC connection
-  fails (e.g. no working ICE path), the player automatically falls back to HLS.
-- While WebRTC is enabled, a second FFmpeg re-encode (constrained-baseline H.264 + Opus)
-  runs for every broadcast even with zero WebRTC viewers. Disable WebRTC if you don't use
-  it regularly.
+  WebRTC viewers (configurable on the protocol settings page).
+- Viewers switch via the equal-width `[ LL-HLS | WebRTC ]` segmented pill in the status
+  bar. ICE gathering is capped at 2 seconds (trickle ICE continues over `/api/webrtc/ice`),
+  autoplay uses shared `playWithFallback` (unmuted first, muted fallback + unmute pill on
+  `NotAllowedError`), and a 10-second connection watchdog falls back to HLS automatically.
+- Encoding is **on-demand** (constrained-baseline H.264 up to 1080p60 + stereo Opus fed
+  from a non-blocking GOP cache). At zero WebRTC viewers, no WebRTC FFmpeg process runs.
+
+### Stream Health & playback telemetry
+
+View live viewer playback quality at **Admin > Stream Health** (`/admin/stream-health`).
+
+- Both `OwncastPlayer` (hls.js) and `WebRTCPlayer` (`getStats()`) dynamically load
+  `playbackReporter.ts` after playback starts and report telemetry via
+  `POST /api/metrics/playback` (first report at 5s, then every 10s with jitter).
+- The Go backend (`metrics/playback.go`, `metrics/healthOverview.go`) keeps a 45-second TTL
+  live snapshot, a 60-second rolling error window, and 15-second history buckets (capped at
+  1 hour), completely independent from the 2-minute hardware polling loop.
+- Health evaluation starts at **1 reporting viewer** — including during silent test mode
+  (during silent mode, only authorized admins/moderators may submit playback reports;
+  anonymous requests receive `403`).
+- Passthrough (`0 kbps`) variants are excluded from bitrate floors, and WebRTC receive
+  bitrate is never falsely compared against HLS output bitrate thresholds.
 
 ### External stream source (AWS IVS / IVS-compatible)
 
