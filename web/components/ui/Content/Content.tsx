@@ -374,15 +374,22 @@ export const Content: FC = () => {
 									}}
 								/>
 							) : (
-								<OwncastPlayer
-									source={serverStatus.externalStreamUrl || '/hls/stream.m3u8'}
-									online={online}
-									title={streamTitle || name}
-									className={styles.topSectionElement}
-									protocol={serverStatus.protocol}
-									dvrAvailable={dvrAvailable && !serverStatus.externalStreamUrl}
-									streamStartTime={lastConnectTime}
-								/>
+								(() => {
+									const hlsBase = (clientConfig.hlsBaseUrl || '').replace(/\/+$/, '');
+									return (
+										<OwncastPlayer
+											source={serverStatus.externalStreamUrl || `${hlsBase}/hls/stream.m3u8`}
+											online={online}
+											title={streamTitle || name}
+											className={styles.topSectionElement}
+											protocol={serverStatus.protocol}
+											dvrAvailable={dvrAvailable && !serverStatus.externalStreamUrl}
+											dvrSource={`${hlsBase}/hls/dvr/stream.m3u8`}
+											hlsBaseUrl={hlsBase || undefined}
+											streamStartTime={lastConnectTime}
+										/>
+									);
+								})()
 							)}
 						</section>
 					)}

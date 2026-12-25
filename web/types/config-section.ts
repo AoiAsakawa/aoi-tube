@@ -188,6 +188,7 @@ export interface ConfigDetails {
 	videoSettings: VideoSettingsFields;
 	webServerPort: string;
 	socketHostOverride: string;
+	hlsBaseUrl?: string;
 	yp: ConfigDirectoryFields;
 	supportedCodecs: string[];
 	videoCodec: string;

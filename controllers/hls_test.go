@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,5 +116,31 @@ func TestFilterMasterRemoteURIs(t *testing.T) {
 func TestFilterMasterUnreadableFile(t *testing.T) {
 	if _, ok := filterMasterPlaylistToReadyVariants(filepath.Join(t.TempDir(), "nope.m3u8")); ok {
 		t.Error("expected ok=false for unreadable master")
+	}
+}
+
+func TestHandleHLSCorsPreflightAndSingleHeader(t *testing.T) {
+	req := httptest.NewRequest(http.MethodOptions, "/hls/stream.m3u8", nil)
+	req.Header.Set("Origin", "https://live.fiume.co")
+	rec := httptest.NewRecorder()
+
+	HandleHLSRequest(rec, req)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("OPTIONS status = %d, want 204", rec.Code)
+	}
+	if vals := rec.Header().Values("Access-Control-Allow-Origin"); len(vals) != 1 || vals[0] != "*" {
+		t.Fatalf("Access-Control-Allow-Origin = %v, want single [*]", vals)
+	}
+
+	// Unsupported extension returns 404 with a single CORS header (never duplicated).
+	badReq := httptest.NewRequest(http.MethodGet, "/hls/secret.env", nil)
+	badRec := httptest.NewRecorder()
+	HandleHLSRequest(badRec, badReq)
+	if badRec.Code != http.StatusNotFound {
+		t.Fatalf("GET invalid ext status = %d, want 404", badRec.Code)
+	}
+	if vals := badRec.Header().Values("Access-Control-Allow-Origin"); len(vals) != 1 || vals[0] != "*" {
+		t.Fatalf("404 Access-Control-Allow-Origin = %v, want single [*]", vals)
 	}
 }

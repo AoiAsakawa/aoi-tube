@@ -2531,6 +2531,10 @@
 				"label": "直播时间表",
 				"placeholder": "例如：每周六 21:00",
 				"tip": "在离线画面显示的下次直播预告（自由输入）。"
+			},
+			"hlsBaseUrl": {
+				"label": "HLS 播放基础 URL（可选）",
+				"tip": "如需将视频流分离至独立子域名（如 https://media.fiume.co），请在此填写。留空则使用同源 /hls/。"
 			}
 		}
 	},

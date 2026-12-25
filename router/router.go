@@ -530,6 +530,9 @@ func Start() error {
 	// Websocket host override
 	http.HandleFunc("/api/admin/config/sockethostoverride", middleware.RequireAdminAuth(admin.SetSocketHostOverride))
 
+	// Dedicated public HLS origin override (e.g. https://media.fiume.co)
+	http.HandleFunc("/api/admin/config/hlsbaseurl", middleware.RequireAdminAuth(admin.SetHLSBaseURL))
+
 	// Is server marked as NSFW
 	http.HandleFunc("/api/admin/config/nsfw", middleware.RequireAdminAuth(admin.SetNSFW))
 

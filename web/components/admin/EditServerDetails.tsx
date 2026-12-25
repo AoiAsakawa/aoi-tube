@@ -7,6 +7,7 @@ import { ServerStatusContext } from '../../utils/server-status-context';
 import { AlertMessageContext } from '../../utils/alert-message-context';
 import {
 	TEXTFIELD_PROPS_FFMPEG,
+	TEXTFIELD_PROPS_HLS_BASE_URL,
 	TEXTFIELD_PROPS_RTMP_PORT,
 	TEXTFIELD_PROPS_SOCKET_HOST_OVERRIDE,
 	TEXTFIELD_PROPS_WEB_PORT,
@@ -24,7 +25,8 @@ export default function EditInstanceDetails() {
 
 	const { serverConfig } = serverStatusData || {};
 
-	const { ffmpegPath, rtmpServerPort, webServerPort, yp, socketHostOverride } = serverConfig || {};
+	const { ffmpegPath, rtmpServerPort, webServerPort, yp, socketHostOverride, hlsBaseUrl } =
+		serverConfig || {};
 
 	useEffect(() => {
 		setFormDataValues({
@@ -32,6 +34,7 @@ export default function EditInstanceDetails() {
 			rtmpServerPort,
 			webServerPort,
 			socketHostOverride,
+			hlsBaseUrl,
 		});
 	}, [serverConfig]);
 
@@ -97,6 +100,14 @@ export default function EditInstanceDetails() {
 						{...TEXTFIELD_PROPS_SOCKET_HOST_OVERRIDE}
 						value={formDataValues.socketHostOverride}
 						initialValue={socketHostOverride || ''}
+						type={TEXTFIELD_TYPE_URL}
+						onChange={handleFieldChange}
+					/>
+					<TextFieldWithSubmit
+						fieldName="hlsBaseUrl"
+						{...TEXTFIELD_PROPS_HLS_BASE_URL}
+						value={formDataValues.hlsBaseUrl}
+						initialValue={hlsBaseUrl || ''}
 						type={TEXTFIELD_TYPE_URL}
 						onChange={handleFieldChange}
 					/>

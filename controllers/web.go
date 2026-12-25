@@ -37,9 +37,9 @@ func serveWeb(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		nonceRandom, _ := utils.GenerateRandomString(5)
+		nonceRandom, _ := utils.GenerateRandomString(16)
 		middleware.SetHeaders(w, fmt.Sprintf("nonce-%s", nonceRandom))
-		renderIndexHtml(w, nonceRandom)
+		renderIndexHtml(w, r, nonceRandom)
 		return
 	}
 

@@ -41,14 +41,14 @@ func IndexHandler(w http.ResponseWriter, r *http.Request) {
 		// bundles, carries a per-request CSP nonce, and must not leak state.
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Set("Pragma", "no-cache")
-		renderIndexHtml(w, nonceRandom)
+		renderIndexHtml(w, r, nonceRandom)
 		return
 	}
 
 	serveWeb(w, r)
 }
 
-func renderIndexHtml(w http.ResponseWriter, nonce string) {
+func renderIndexHtml(w http.ResponseWriter, r *http.Request, nonce string) {
 	type serverSideContent struct {
 		Name              string
 		Summary           string
@@ -75,7 +75,7 @@ func renderIndexHtml(w http.ResponseWriter, nonce string) {
 		return
 	}
 
-	config := getConfigResponse()
+	config := getConfigResponseForRequest(r)
 	cb, err := json.Marshal(config)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

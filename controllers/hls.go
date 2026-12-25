@@ -21,8 +21,27 @@ import (
 	"github.com/aoiasakawa/aoitube/utils"
 )
 
+// setHLSCorsHeaders writes a single set of CORS headers for cross-origin /hls/
+// delivery (for example when served from media.fiume.co to live.fiume.co).
+// Emitting them once before auth checks and gohlslib ensures OPTIONS preflight,
+// in-memory LL-HLS playlists/parts, and 404 responses all share consistent CORS
+// without duplicate Access-Control-Allow-Origin headers.
+func setHLSCorsHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Access-Control-Allow-Origin", "*")
+	h.Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+	h.Set("Access-Control-Allow-Headers", "Range, Origin, Accept")
+	h.Set("Access-Control-Expose-Headers", "Content-Length, Content-Range")
+}
+
 // HandleHLSRequest will manage all requests to HLS content.
 func HandleHLSRequest(w http.ResponseWriter, r *http.Request) {
+	setHLSCorsHeaders(w)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	// Sanity check to limit requests to HLS file types.
 	// Support both traditional HLS (.ts) and LL-HLS fMP4 (.mp4, .m4s) segments
 	ext := filepath.Ext(r.URL.Path)
@@ -102,7 +121,6 @@ func HandleHLSRequest(w http.ResponseWriter, r *http.Request) {
 		// not-yet-ready variants filtered out instead.
 		if relativePath == "stream.m3u8" && core.GetStatus().Online {
 			if body, ok := filterMasterPlaylistToReadyVariants(fullPath); ok {
-				middleware.EnableCors(w)
 				_, _ = w.Write(body)
 				return
 			}
@@ -117,7 +135,6 @@ func HandleHLSRequest(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(cacheTime))
 	}
 
-	middleware.EnableCors(w)
 	http.ServeFile(w, r, fullPath)
 }
 
@@ -148,8 +165,6 @@ func serveDVR(w http.ResponseWriter, r *http.Request, rest, ext string) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-
-	middleware.EnableCors(w)
 
 	// Master playlist request: synthesize one pointing at the recorded
 	// variant(s), since writeMasterPlaylist only runs when the session ends.

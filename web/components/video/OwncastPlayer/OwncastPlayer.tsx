@@ -38,15 +38,26 @@ export type OwncastPlayerProps = {
 	// Stream start (RTMP connect) time, used as the DVR timeline's origin so the
 	// bar spans [start, now] even while riding the low-latency live edge.
 	streamStartTime?: Date;
+	// Optional dedicated origin for /hls/ delivery (e.g. https://media.fiume.co).
+	hlsBaseUrl?: string;
 };
 
 // Append the chat access token (and a cachebuster on playlists) to same-origin
-// HLS requests so moderators can watch during silent (test) mode and viewers
-// can watch auth-required streams. Never sent to external CDN hosts.
-const decorateHlsUrl = (url: string): string => {
+// HLS requests — or the server-configured dedicated hlsBaseUrl origin — so
+// moderators/authenticated viewers work seamlessly across media subdomains.
+// Never sent to arbitrary external CDN hosts.
+const decorateHlsUrl = (url: string, hlsBaseUrl?: string): string => {
 	try {
 		const u = new URL(url, window.location.origin);
-		if (u.origin !== window.location.origin) {
+		const allowedOrigins = new Set<string>([window.location.origin]);
+		if (hlsBaseUrl) {
+			try {
+				allowedOrigins.add(new URL(hlsBaseUrl).origin);
+			} catch {
+				// Ignore malformed override.
+			}
+		}
+		if (!allowedOrigins.has(u.origin)) {
 			return url;
 		}
 		if (!u.pathname.startsWith('/hls/') && !u.pathname.startsWith('/api/archives/')) {
@@ -81,6 +92,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 	dvrAvailable = false,
 	dvrSource = '/hls/dvr/stream.m3u8',
 	streamStartTime,
+	hlsBaseUrl,
 }) => {
 	const { t } = useTranslation();
 	const videoRef = useRef<HTMLVideoElement>(null);
@@ -232,7 +244,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 		// couldn't be fetched.
 		const playNatively = () => {
 			if (video.canPlayType('application/vnd.apple.mpegurl')) {
-				video.src = decorateHlsUrl(activeSource);
+				video.src = decorateHlsUrl(activeSource, hlsBaseUrl);
 				video.addEventListener('loadedmetadata', attemptPlay, { once: true });
 			}
 		};
@@ -260,7 +272,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 							abrBandWidthFactor: 1.4,
 							abrBandWidthUpFactor: 1.4,
 							xhrSetup: (xhr: XMLHttpRequest, url: string) => {
-								const decorated = decorateHlsUrl(url);
+								const decorated = decorateHlsUrl(url, hlsBaseUrl);
 								if (decorated !== url) {
 									xhr.open('GET', decorated, true);
 								}
@@ -283,7 +295,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 							abrBandWidthFactor: 1.4,
 							abrBandWidthUpFactor: 1.4,
 							xhrSetup: (xhr: XMLHttpRequest, url: string) => {
-								const decorated = decorateHlsUrl(url);
+								const decorated = decorateHlsUrl(url, hlsBaseUrl);
 								if (decorated !== url) {
 									xhr.open('GET', decorated, true);
 								}
@@ -453,7 +465,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 			ping.stop();
 			setVideoPlaying(false);
 		};
-	}, [online, source, dvrMode]);
+	}, [online, source, dvrMode, hlsBaseUrl]);
 
 	// Show the poster again only when the stream ends / goes offline — not on a
 	// DVR source switch, which would flash the poster mid-scrub.

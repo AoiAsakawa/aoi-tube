@@ -91,6 +91,7 @@ func GetServerConfig(w http.ResponseWriter, r *http.Request) {
 		RecordingRetentionCount:   data.GetRecordingRetentionCount(),
 		ChatJoinMessagesEnabled:   data.GetChatJoinMessagesEnabled(),
 		SocketHostOverride:        data.GetWebsocketOverrideHost(),
+		HLSBaseURL:                data.GetHLSBaseURL(),
 		ChatEstablishedUserMode:   data.GetChatEstbalishedUsersOnlyMode(),
 		ChatSpamProtectionEnabled: data.GetChatSpamProtectionEnabled(),
 		ChatSlurFilterEnabled:     data.GetChatSlurFilterEnabled(),
@@ -219,6 +220,7 @@ type serverConfigAdminResponse struct {
 	Federation                federationConfigResponse        `json:"federation"`
 	SuggestedUsernames        []string                        `json:"suggestedUsernames"`
 	SocketHostOverride        string                          `json:"socketHostOverride,omitempty"`
+	HLSBaseURL                string                          `json:"hlsBaseUrl,omitempty"`
 	Notifications             notificationsConfigResponse     `json:"notifications"`
 	HideViewerCount           bool                            `json:"hideViewerCount"`
 }

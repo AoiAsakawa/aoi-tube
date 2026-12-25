@@ -32,6 +32,7 @@ const initialServerConfigState: ConfigDetails = {
 	rtmpServerPort: '',
 	webServerPort: '',
 	socketHostOverride: null,
+	hlsBaseUrl: '',
 	s3: {
 		accessKey: '',
 		acl: '',

@@ -44,10 +44,14 @@ export default function VideoEmbed() {
 		/>
 	);
 
+	const hlsBase = (clientConfig.hlsBaseUrl || '').replace(/\/+$/, '');
+
 	const onlineState = (
 		<div className={styles.onlineContainer}>
 			<OwncastPlayer
-				source="/hls/stream.m3u8"
+				source={`${hlsBase}/hls/stream.m3u8`}
+				dvrSource={`${hlsBase}/hls/dvr/stream.m3u8`}
+				hlsBaseUrl={hlsBase || undefined}
 				online={online}
 				initiallyMuted={initiallyMuted}
 				title={streamTitle || name}

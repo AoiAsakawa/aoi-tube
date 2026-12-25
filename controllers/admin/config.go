@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1085,6 +1086,47 @@ func SetSocketHostOverride(w http.ResponseWriter, r *http.Request) {
 	}
 
 	controllers.WriteSimpleResponse(w, true, "websocket host override set")
+}
+
+// SetHLSBaseURL configures the optional dedicated public origin for /hls/
+// playback (for example "https://media.fiume.co"). An empty string reverts to
+// same-origin /hls/.
+func SetHLSBaseURL(w http.ResponseWriter, r *http.Request) {
+	if !requirePOST(w, r) {
+		return
+	}
+
+	configValue, success := getValueFromRequest(w, r)
+	if !success {
+		return
+	}
+
+	raw, ok := configValue.Value.(string)
+	if !ok {
+		controllers.WriteSimpleResponse(w, false, "invalid hls base url value")
+		return
+	}
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed != "" {
+		parsed, err := url.Parse(trimmed)
+		if err != nil ||
+			(parsed.Scheme != "http" && parsed.Scheme != "https") ||
+			parsed.Host == "" ||
+			(parsed.Path != "" && parsed.Path != "/") ||
+			parsed.RawQuery != "" ||
+			parsed.Fragment != "" {
+			controllers.WriteSimpleResponse(w, false, "hls base url must be an origin like https://media.example.com")
+			return
+		}
+		trimmed = parsed.Scheme + "://" + parsed.Host
+	}
+
+	if err := data.SetHLSBaseURL(trimmed); err != nil {
+		controllers.WriteSimpleResponse(w, false, err.Error())
+		return
+	}
+
+	controllers.WriteSimpleResponse(w, true, "hls base url set")
 }
 
 // SetDirectoryEnabled will handle the web config request to enable or disable directory registration.

@@ -53,10 +53,13 @@ export default function SRTConfigComponent() {
 		return null;
 	}
 
-	const host =
+	const rawHost =
 		typeof window !== 'undefined' && window.location?.hostname
 			? window.location.hostname
 			: 'your-server.com';
+	// When admin is served via Cloudflare Access (admin.<domain>) or viewers via
+	// live.<domain>, point OBS at the DNS-only ingest host (stream.<domain>).
+	const host = rawHost.replace(/^(admin|live)\./, 'stream.');
 	const latencyUs = Math.max(120, formDataValues.latencyMs || 400) * 1000;
 	const passPreview = passphraseInput || '<PASSPHRASE>';
 	const obsUrl = `srt://${host}:${formDataValues.port}?mode=caller&latency=${latencyUs}&pbkeylen=32&passphrase=${encodeURIComponent(passPreview)}&streamid=${encodeURIComponent(formDataValues.streamId)}`;

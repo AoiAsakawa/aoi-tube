@@ -59,6 +59,7 @@ const API_CHAT_ESTABLISHED_MODE = '/chat/establishedusermode';
 const API_CHAT_REQUIRE_TWITTER_AUTH = '/chat/requiretwitterauth';
 
 const API_SOCKET_HOST_OVERRIDE = '/sockethostoverride';
+const API_HLS_BASE_URL = '/hlsbaseurl';
 
 // Federation
 const API_FEDERATION_ENABLED = '/federation/enable';
@@ -208,6 +209,18 @@ export const TEXTFIELD_PROPS_SOCKET_HOST_OVERRIDE = {
 	placeholder: 'https://owncast.mysite.com',
 	label: 'admin.fields.socketHostOverride.label',
 	tip: 'admin.fields.socketHostOverride.tip',
+	type: TEXTFIELD_TYPE_URL,
+	pattern: DEFAULT_TEXTFIELD_URL_PATTERN,
+	useTrim: true,
+};
+
+export const TEXTFIELD_PROPS_HLS_BASE_URL = {
+	apiPath: API_HLS_BASE_URL,
+	configPath: '',
+	maxLength: 255,
+	placeholder: 'https://media.example.com',
+	label: 'admin.fields.hlsBaseUrl.label',
+	tip: 'admin.fields.hlsBaseUrl.tip',
 	type: TEXTFIELD_TYPE_URL,
 	pattern: DEFAULT_TEXTFIELD_URL_PATTERN,
 	useTrim: true,

@@ -25,6 +25,7 @@ export interface ClientConfig {
 	authentication: Authentication;
 	navigation?: NavigationConfig;
 	socketHostOverride?: string;
+	hlsBaseUrl?: string;
 }
 
 export interface NavigationConfig {

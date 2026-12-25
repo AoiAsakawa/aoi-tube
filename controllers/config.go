@@ -37,6 +37,7 @@ type webConfigResponse struct {
 	Version              string                       `json:"version"`
 	NSFW                 bool                         `json:"nsfw"`
 	SocketHostOverride   string                       `json:"socketHostOverride,omitempty"`
+	HLSBaseURL           string                       `json:"hlsBaseUrl,omitempty"`
 	ExtraPageContent     string                       `json:"extraPageContent"`
 	StreamTitle          string                       `json:"streamTitle,omitempty"`    // What's going on with the current stream
 	StreamSchedule       string                       `json:"streamSchedule,omitempty"` // Operator's next-stream schedule note, shown while offline
@@ -84,7 +85,7 @@ func GetWebConfig(w http.ResponseWriter, r *http.Request) {
 	middleware.DisableCache(w)
 	w.Header().Set("Content-Type", "application/json")
 
-	configuration := getConfigResponse()
+	configuration := getConfigResponseForRequest(r)
 
 	if err := json.NewEncoder(w).Encode(configuration); err != nil {
 		BadRequestHandler(w, err)
@@ -92,6 +93,10 @@ func GetWebConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func getConfigResponse() webConfigResponse {
+	return getConfigResponseForRequest(nil)
+}
+
+func getConfigResponseForRequest(r *http.Request) webConfigResponse {
 	pageContent := utils.RenderPageContentMarkdown(data.GetExtraPageBodyContent())
 	offlineMessage := utils.RenderSimpleMarkdown(data.GetCustomOfflineMessage())
 	offlineMediaPath := data.GetOfflineMediaPath()
@@ -198,6 +203,14 @@ func getConfigResponse() webConfigResponse {
 		GitHubAuthEnabled:  githubAuthConfigured,
 	}
 
+	// Keep /hls/ same-origin for authenticated admin requests (stream/admin
+	// proxy injects Basic auth for silent-mode testing); only public viewers
+	// switch to the dedicated media origin.
+	hlsBaseURL := ""
+	if r == nil || !isAdminRequest(r) {
+		hlsBaseURL = data.GetHLSBaseURL()
+	}
+
 	return webConfigResponse{
 		Name:                 data.GetServerName(),
 		Summary:              serverSummary,
@@ -211,6 +224,7 @@ func getConfigResponse() webConfigResponse {
 		Version:              config.GetReleaseString(),
 		NSFW:                 data.GetNSFW(),
 		SocketHostOverride:   data.GetWebsocketOverrideHost(),
+		HLSBaseURL:           hlsBaseURL,
 		ExtraPageContent:     pageContent,
 		StreamTitle:          data.GetStreamTitle(),
 		StreamSchedule:       data.GetStreamSchedule(),

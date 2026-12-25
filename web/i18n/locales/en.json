@@ -2531,6 +2531,10 @@
 				"label": "Stream schedule",
 				"placeholder": "e.g. Every Sat 9:00 PM",
 				"tip": "Next-stream note shown on the offline screen (free text)."
+			},
+			"hlsBaseUrl": {
+				"label": "HLS Base URL (optional)",
+				"tip": "Set a dedicated public origin (e.g. https://media.fiume.co) for /hls/ playback. Leave empty to use same-origin /hls/."
 			}
 		}
 	},

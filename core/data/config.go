@@ -36,6 +36,7 @@ const (
 	httpPortNumberKey                    = "http_port_number"
 	httpListenAddressKey                 = "http_listen_address"
 	websocketHostOverrideKey             = "websocket_host_override"
+	hlsBaseURLKey                        = "hls_base_url"
 	rtmpPortNumberKey                    = "rtmp_port_number"
 	rtmpsPortNumberKey                   = "rtmps_port_number"
 	rtmpsEnabledKey                      = "rtmps_enabled"
@@ -574,6 +575,21 @@ func GetSRTLatencyMS() int {
 // SetSRTLatencyMS saves the SRT receive latency in milliseconds.
 func SetSRTLatencyMS(ms float64) error {
 	return _datastore.SetNumber(srtLatencyMSKey, ms)
+}
+
+// GetHLSBaseURL returns the optional dedicated public origin for /hls/ playback
+// (for example "https://media.fiume.co"), normalized without a trailing slash.
+func GetHLSBaseURL() string {
+	u, err := _datastore.GetString(hlsBaseURLKey)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(strings.TrimSpace(u), "/")
+}
+
+// SetHLSBaseURL saves the dedicated public origin for /hls/ playback.
+func SetHLSBaseURL(u string) error {
+	return _datastore.SetString(hlsBaseURLKey, strings.TrimRight(strings.TrimSpace(u), "/"))
 }
 
 // GetServerMetadataTags will return the metadata tags.
