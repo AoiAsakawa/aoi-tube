@@ -15,6 +15,7 @@ import (
 
 	"github.com/aoiasakawa/aoitube/config"
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/core/ingest"
 	"github.com/aoiasakawa/aoitube/models"
 	"github.com/nareix/joy5/format/rtmp"
 )
@@ -91,12 +92,12 @@ var (
 )
 
 var (
-	_setStreamAsConnected func(*io.PipeReader)
+	_setStreamAsConnected func(uint64, *io.PipeReader)
 	_setBroadcaster       func(models.Broadcaster)
 )
 
 // Start starts the rtmp service, listening on specified RTMP port.
-func Start(setStreamAsConnected func(*io.PipeReader), setBroadcaster func(models.Broadcaster)) {
+func Start(setStreamAsConnected func(uint64, *io.PipeReader), setBroadcaster func(models.Broadcaster)) {
 	_setStreamAsConnected = setStreamAsConnected
 	_setBroadcaster = setBroadcaster
 
@@ -224,22 +225,36 @@ func HandleConn(c *rtmp.Conn, nc net.Conn) {
 	}
 
 	rtmpOut, rtmpIn := io.Pipe()
-	_pipe = rtmpIn
-	log.Infoln("Inbound stream connected from", nc.RemoteAddr().String())
-	_setStreamAsConnected(rtmpOut)
+	var closeOnce sync.Once
+	closeConn := func() {
+		closeOnce.Do(func() {
+			log.Infoln("Inbound stream disconnected.")
+			_ = nc.Close()
+			_ = rtmpIn.Close()
+		})
+	}
 
+	gen, ok := ingest.TryAcquire("rtmp", closeConn)
+	if !ok {
+		log.Errorln("stream already running; can not overtake an existing stream from", nc.RemoteAddr().String())
+		_ = rtmpOut.Close()
+		_ = rtmpIn.Close()
+		_ = nc.Close()
+		return
+	}
+
+	_pipe = rtmpIn
 	_hasInboundRTMPConnection = true
 	_rtmpConnection = nc
+	log.Infoln("Inbound stream connected from", nc.RemoteAddr().String())
+	_setStreamAsConnected(gen, rtmpOut)
 
 	w := flv.NewMuxer(rtmpIn)
 
 	for {
-		if !_hasInboundRTMPConnection {
-			break
-		}
-
-		// If we don't get a readable packet in 10 seconds give up and disconnect
-		if err := _rtmpConnection.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		// If we don't get a readable packet in 5 seconds give up and disconnect
+		// so OBS reconnects are not blocked by a stale session.
+		if err := nc.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 			log.Debugln(err)
 		}
 
@@ -257,13 +272,17 @@ func HandleConn(c *rtmp.Conn, nc net.Conn) {
 			} else if err != io.EOF {
 				log.Debugln("error reading inbound stream, ending the stream:", err)
 			}
-			handleDisconnect(nc)
+			_hasInboundRTMPConnection = false
+			_rtmpConnection = nil
+			closeConn()
 			return
 		}
 
 		if err := w.WritePacket(pkt); err != nil {
 			log.Errorln("unable to write rtmp packet", err)
-			handleDisconnect(nc)
+			_hasInboundRTMPConnection = false
+			_rtmpConnection = nil
+			closeConn()
 			return
 		}
 	}
@@ -281,12 +300,7 @@ func handleDisconnect(conn net.Conn) {
 	_rtmpConnection = nil
 }
 
-// Disconnect will force disconnect the current inbound RTMP connection.
+// Disconnect will force disconnect the current inbound stream connection.
 func Disconnect() {
-	if _rtmpConnection == nil {
-		return
-	}
-
-	log.Traceln("Inbound stream disconnect requested.")
-	handleDisconnect(_rtmpConnection)
+	ingest.DisconnectActive()
 }

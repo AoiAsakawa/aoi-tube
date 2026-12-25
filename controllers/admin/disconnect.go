@@ -6,7 +6,7 @@ import (
 	"github.com/aoiasakawa/aoitube/controllers"
 	"github.com/aoiasakawa/aoitube/core"
 
-	"github.com/aoiasakawa/aoitube/core/rtmp"
+	"github.com/aoiasakawa/aoitube/core/ingest"
 )
 
 // DisconnectInboundConnection will force-disconnect an inbound stream.
@@ -16,6 +16,6 @@ func DisconnectInboundConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rtmp.Disconnect()
+	ingest.DisconnectActive()
 	controllers.WriteSimpleResponse(w, true, "inbound stream disconnected")
 }

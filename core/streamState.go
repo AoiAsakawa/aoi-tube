@@ -13,8 +13,8 @@ import (
 	"github.com/aoiasakawa/aoitube/config"
 	"github.com/aoiasakawa/aoitube/core/chat"
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/core/ingest"
 	"github.com/aoiasakawa/aoitube/core/recording"
-	"github.com/aoiasakawa/aoitube/core/rtmp"
 	"github.com/aoiasakawa/aoitube/core/storageproviders"
 	"github.com/aoiasakawa/aoitube/core/transcoder"
 	"github.com/aoiasakawa/aoitube/core/webhooks"
@@ -33,18 +33,20 @@ var _onlineCleanupTicker *time.Ticker
 var _currentBroadcast *models.CurrentBroadcast
 
 var _currentWebRTCGen uint64
+var _currentIngestGen uint64
 
 var _onlineTimerCancelFunc context.CancelFunc
 
 var _lastNotified *time.Time
 
 // setStreamAsConnected sets the stream as connected.
-func setStreamAsConnected(rtmpOut *io.PipeReader) {
+func setStreamAsConnected(ingestGen uint64, rtmpOut *io.PipeReader) {
 	now := utils.NullTime{Time: time.Now(), Valid: true}
 	_stats.StreamConnected = true
 	_stats.LastDisconnectTime = nil
 	_stats.LastConnectTime = &now
 	_stats.SessionMaxViewerCount = 0
+	_currentIngestGen = ingestGen
 
 	_currentBroadcast = &models.CurrentBroadcast{
 		LatencyLevel:   data.GetStreamLatencyLevel(),
@@ -110,9 +112,7 @@ func setStreamAsConnected(rtmpOut *io.PipeReader) {
 			llhlsTranscoder := transcoder.NewLLHLSTranscoder()
 			_transcoder = llhlsTranscoder.Transcoder
 			_transcoder.TranscoderCompleted = func(error) {
-				SetStreamAsDisconnected()
-				_transcoder = nil
-				_currentBroadcast = nil
+				setStreamAsDisconnectedForGeneration(ingestGen)
 			}
 			_transcoder.SetStdin(transcoderStdin)
 			llhlsTranscoder.Start()
@@ -120,9 +120,7 @@ func setStreamAsConnected(rtmpOut *io.PipeReader) {
 			log.Infoln("Starting standard HLS transcoder")
 			_transcoder = transcoder.NewTranscoder()
 			_transcoder.TranscoderCompleted = func(error) {
-				SetStreamAsDisconnected()
-				_transcoder = nil
-				_currentBroadcast = nil
+				setStreamAsDisconnectedForGeneration(ingestGen)
 			}
 			_transcoder.SetStdin(transcoderStdin)
 			_transcoder.Start()
@@ -145,8 +143,24 @@ func setStreamAsConnected(rtmpOut *io.PipeReader) {
 	}
 }
 
+// setStreamAsDisconnectedForGeneration tears down a broadcast only if gen is
+// still the active ingest generation, preventing a late transcoder completion
+// from killing a newer reconnect.
+func setStreamAsDisconnectedForGeneration(gen uint64) {
+	if gen > 0 && _currentIngestGen != 0 && _currentIngestGen != gen {
+		ingest.Release(gen)
+		return
+	}
+	SetStreamAsDisconnected()
+	_transcoder = nil
+	_currentBroadcast = nil
+}
+
 // SetStreamAsDisconnected sets the stream as disconnected.
 func SetStreamAsDisconnected() {
+	gen := _currentIngestGen
+	_currentIngestGen = 0
+
 	if !data.GetSilentStreamMode() {
 		_ = chat.SendTranslatableSystemAction("streamEnding", nil, "The stream is ending.", true)
 	}
@@ -171,11 +185,22 @@ func SetStreamAsDisconnected() {
 	offlineFilePath, err := saveOfflineClipToDisk(offlineFilename)
 	if err != nil {
 		log.Errorln(err)
+		if gen > 0 {
+			ingest.Disconnect(gen)
+			ingest.Release(gen)
+		} else {
+			ingest.DisconnectActive()
+		}
 		return
 	}
 
 	transcoder.StopThumbnailGenerator()
-	rtmp.Disconnect()
+	if gen > 0 {
+		ingest.Disconnect(gen)
+		ingest.Release(gen)
+	} else {
+		ingest.DisconnectActive()
+	}
 
 	// WebRTC viewers get the same end-of-stream clip that HLS viewers see
 	// appended to their playlists; when no viewers are connected no FFmpeg is

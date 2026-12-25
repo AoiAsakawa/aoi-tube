@@ -2224,6 +2224,32 @@
 					"gatingWarning": "Note: external delivery cannot enforce the paywall (PPV / member-only / silent mode). Keep gated streams self-hosted.",
 					"description": "Delegate delivery to a managed service (e.g. AWS IVS), an IVS-compatible service, or another node; viewers play its HLS URL directly. No local transcoding runs, saving CPU. Online status is derived by polling the URL."
 				}
+			},
+			"srt": {
+				"title": "SRT (AES-256 Encrypted Ingest)",
+				"aboutTitle": "About Encrypted SRT Ingest",
+				"aboutDescription": "SRT uses UDP ARQ retransmission and AES-256 encryption to resist packet reordering and jitter over high-RTT links. Because streamid is sent in plaintext during handshake, use a dedicated public ID and a separate passphrase instead of your RTMP stream key.",
+				"obsUrlLabel": "OBS Server URL:",
+				"copy": "Copy",
+				"copied": "Copied",
+				"enableLabel": "Enable Encrypted SRT",
+				"passphraseSet": "Passphrase set",
+				"passphraseUnset": "Passphrase unset",
+				"passphraseWarning": "The SRT listener will not start until a 10-79 character ASCII passphrase is configured and the server is restarted.",
+				"portLabel": "SRT UDP Port",
+				"portTip": "UDP port for SRT ingest (default: 9000). Requires firewall allow rules and a DNS-only hostname.",
+				"latencyLabel": "SRT Latency (ms)",
+				"latencyTip": "ARQ recovery buffer in milliseconds (default: 400ms; 250-500ms recommended for ~60ms RTT links).",
+				"streamIdLabel": "SRT Stream ID (public label)",
+				"streamIdTip": "Public resource identifier only ([a-zA-Z0-9_-]). Do NOT paste your secret RTMP stream key here.",
+				"passphraseLabel": "SRT AES-256 Passphrase (write-only)",
+				"passphraseTip": "Not returned after saving. Copy the OBS URL before leaving this page after generating a new passphrase.",
+				"generate": "Generate 32 chars",
+				"savePassphrase": "Save Passphrase",
+				"passphraseLengthError": "Passphrase must be 10-79 printable ASCII characters.",
+				"passphraseSaveError": "Failed to save SRT passphrase.",
+				"enableSaveError": "Failed to save SRT enable setting.",
+				"restartRequired": "Restart the AoiTube server for SRT changes to take effect."
 			}
 		},
 		"fields": {

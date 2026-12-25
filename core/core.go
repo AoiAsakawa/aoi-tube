@@ -16,6 +16,7 @@ import (
 	"github.com/aoiasakawa/aoitube/core/media"
 	"github.com/aoiasakawa/aoitube/core/recording"
 	"github.com/aoiasakawa/aoitube/core/rtmp"
+	"github.com/aoiasakawa/aoitube/core/srt"
 	"github.com/aoiasakawa/aoitube/core/storageproviders"
 	"github.com/aoiasakawa/aoitube/core/transcoder"
 	"github.com/aoiasakawa/aoitube/core/user"
@@ -138,6 +139,9 @@ func Start() error {
 		rtmpsPort := data.GetRTMPSPortNumber()
 		log.Infof("RTMPS (encrypted) is accepting inbound streams on port %d.", rtmpsPort)
 	}
+
+	// Start encrypted SRT ingest listener if enabled
+	go srt.Start(setStreamAsConnected, setBroadcaster)
 
 	webhooks.InitWorkerPool()
 

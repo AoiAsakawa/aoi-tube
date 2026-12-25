@@ -2224,6 +2224,32 @@
 					"gatingWarning": "注意：外部分发无法执行付费门槛（PPV / 会员专享 / 静默模式）。需要门槛的直播请保持自托管。",
 					"description": "将分发委托给托管服务（如 AWS IVS）、IVS 兼容服务或其他节点；观众直接播放其 HLS URL。无需本地转码，节省 CPU。在线状态通过轮询该 URL 判断。"
 				}
+			},
+			"srt": {
+				"title": "SRT（AES-256 加密推流）",
+				"aboutTitle": "关于加密 SRT 推流",
+				"aboutDescription": "SRT 基于 UDP ARQ 重传与 AES-256 加密，可在高延迟跨国链路中抵抗丢包与乱序。由于握手中的 streamid 为明文传输，请使用专用公开标识和独立口令，切勿填入 RTMP 推流密钥。",
+				"obsUrlLabel": "OBS 推流地址示例：",
+				"copy": "复制",
+				"copied": "已复制",
+				"enableLabel": "启用加密 SRT",
+				"passphraseSet": "已设置口令",
+				"passphraseUnset": "未设置口令",
+				"passphraseWarning": "在设置 10-79 位 ASCII 口令并重启服务器前，SRT 监听不会启动。",
+				"portLabel": "SRT UDP 端口",
+				"portTip": "接收 SRT 推流的 UDP 端口（默认 9000）。需要防火墙放行及 DNS-only 域名。",
+				"latencyLabel": "SRT 延迟（ms）",
+				"latencyTip": "ARQ 缓冲时间（默认 400ms，60ms RTT 链路建议 250-500ms）。",
+				"streamIdLabel": "SRT Stream ID（公开标识）",
+				"streamIdTip": "仅用于标识资源（字母、数字、_、-），请勿填入保密的 RTMP 推流密钥。",
+				"passphraseLabel": "SRT AES-256 口令（只写）",
+				"passphraseTip": "保存后不会再次返回。自动生成后请在离开页面前复制 OBS 地址。",
+				"generate": "随机生成 32 位",
+				"savePassphrase": "保存口令",
+				"passphraseLengthError": "口令必须为 10-79 个可打印 ASCII 字符。",
+				"passphraseSaveError": "保存 SRT 口令失败。",
+				"enableSaveError": "保存 SRT 启用设置失败。",
+				"restartRequired": "需要重启 AoiTube 服务器以应用 SRT 设置。"
 			}
 		},
 		"fields": {

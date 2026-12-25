@@ -64,6 +64,8 @@ github.com/bluenviron/mediacommon/v2 v2.11.0/go.mod h1:W46cTcy4yAY5bZi27FntcoOEi
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/creack/pty v1.1.7/go.mod h1:lj5s0c3V2DBrqTV7llrYr5NG6My20zk30Fl46Y7DoTY=
+github.com/datarhei/gosrt v0.15.0 h1:9JtL6nbYuH0SiFr+w4SPN8SBisXqt+74WoZm4mqIQ48=
+github.com/datarhei/gosrt v0.15.0/go.mod h1:KcSQcBYo0njTRDAXDRsUv+3/oFes5CiNE/b5Nkb24EY=
 github.com/dave/jennifer v1.3.0/go.mod h1:fIb+770HOpJ2fmN9EPPKOqm1vMGhB+TwXKMZhrIygKg=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

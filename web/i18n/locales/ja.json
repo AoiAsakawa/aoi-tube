@@ -2224,6 +2224,32 @@
 					"gatingWarning": "注意: 外部配信は課金ゲート(PPV/会員限定/サイレント)が効きません。ゲートが必要な配信は自己ホストのままにしてください。",
 					"description": "AWS IVS等のマネージド配信/IVS互換/別ノードに配信を委譲し、視聴者はそのHLS URLを直接再生します。自前のトランスコード・配信が不要でCPUを節約できます。オンライン状態はURLのポーリングで判定します。"
 				}
+			},
+			"srt": {
+				"title": "SRT（AES-256 暗号化配信）",
+				"aboutTitle": "SRT 暗号化インジェストについて",
+				"aboutDescription": "SRT は UDP ベースの再送制御（ARQ）と AES-256 暗号化により、海外サーバーへの配信でもパケット揺らぎや順序逆転に強い送信方式です。streamid は平文で送信されるため、既存の RTMP ストリームキーではなく専用の公開 ID と独立パスフレーズを使用します。",
+				"obsUrlLabel": "OBS 送信 URL 例:",
+				"copy": "コピー",
+				"copied": "コピー済み",
+				"enableLabel": "SRT（暗号化）を有効にする",
+				"passphraseSet": "パスフレーズ設定済み",
+				"passphraseUnset": "パスフレーズ未設定",
+				"passphraseWarning": "パスフレーズ（10〜79文字のASCII）を設定してサーバーを再起動するまで SRT リスナーは起動しません。",
+				"portLabel": "SRT UDP ポート",
+				"portTip": "SRT 接続を受け付ける UDP ポート番号（既定: 9000）。ファイアウォールと DNS-only ホスト名が必要です。",
+				"latencyLabel": "SRT レイテンシ（ms）",
+				"latencyTip": "再送バッファ時間（既定: 400ms。日本→香港 RTT 63ms 環境では 250〜500ms 推奨）。",
+				"streamIdLabel": "SRT Stream ID（公開識別子）",
+				"streamIdTip": "認証秘密鍵ではなく公開識別子です（英数字と _ - のみ）。RTMP ストリームキーは絶対に入力しないでください。",
+				"passphraseLabel": "SRT AES-256 パスフレーズ（書き込み専用）",
+				"passphraseTip": "保存後の再表示はされません。自動生成したら保存前に OBS URL をコピーしてください。",
+				"generate": "32文字を自動生成",
+				"savePassphrase": "パスフレーズを保存",
+				"passphraseLengthError": "パスフレーズは 10〜79 文字の ASCII 文字で入力してください。",
+				"passphraseSaveError": "SRT パスフレーズの保存に失敗しました。",
+				"enableSaveError": "SRT 有効化設定の保存に失敗しました。",
+				"restartRequired": "SRT 設定を反映するには AoiTube サーバーの再起動が必要です。"
 			}
 		},
 		"fields": {

@@ -8,6 +8,7 @@ import (
 	"net"
 	"os/exec"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -18,9 +19,9 @@ import (
 // told to keep packets under pkt_size (1200), so 1500 always fits one datagram.
 const rtpReadBufferBytes = 1500
 
-// udpSocketReadBufferBytes enlarges the kernel receive buffer so transient
+// udpSocketReadBufferBytes enlarges the kernel receive buffer so 1080p60 IDR
 // bursts from FFmpeg are not dropped before the read loop drains them.
-const udpSocketReadBufferBytes = 1 << 20 // 1 MiB
+const udpSocketReadBufferBytes = 4 << 20 // 4 MiB
 
 // encoderStopGrace bounds how long stop() waits for FFmpeg to exit gracefully
 // after stdin closes before sending Kill.
@@ -98,7 +99,7 @@ func newBroadcastTracks() (*webrtc.TrackLocalStaticRTP, *webrtc.TrackLocalStatic
 		webrtc.RTPCodecCapability{
 			MimeType:    webrtc.MimeTypeH264,
 			ClockRate:   90000,
-			SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f",
+			SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e02a",
 		},
 		"video",
 		"aoitube-webrtc",
@@ -156,7 +157,7 @@ func newMediaPipeline(videoRelay, audioRelay *rtpRelay) (*mediaPipeline, error) 
 		if err != nil {
 			return nil, err
 		}
-		videoRelay = newRTPRelay(videoTrack, 3000) // ~33ms at 90kHz
+		videoRelay = newRTPRelay(videoTrack, 1500) // ~16.7ms at 90kHz (60fps)
 		audioRelay = newRTPRelay(audioTrack, 960)  // 20ms at 48kHz
 	} else {
 		videoTrack = videoRelay.track
@@ -219,9 +220,8 @@ func (p *mediaPipeline) ffmpegArgs(ffmpegPath string) []string {
 }
 
 // ffmpegArgsWithInput builds the argument vector with caller-supplied input
-// flags. Encodes constrained-baseline H.264 720p30 (superfast, 2 threads,
-// 2800k, safe prev_forced_t 1s keyframes) + stereo Opus 128k so a 4-vCPU VPS
-// stays well within CPU budget even while WebRTC viewers are connected.
+// flags. Encodes constrained-baseline H.264 up to 1080p60 (level 4.2, superfast,
+// 3 threads, 5000k/5500k, safe prev_forced_t 1s keyframes) + stereo Opus 128k.
 // Arguments are passed directly to exec.CommandContext without a shell.
 func (p *mediaPipeline) ffmpegArgsWithInput(ffmpegPath string, inputArgs []string) []string {
 	args := []string{
@@ -231,24 +231,25 @@ func (p *mediaPipeline) ffmpegArgsWithInput(ffmpegPath string, inputArgs []strin
 	}
 	args = append(args, inputArgs...)
 	args = append(args,
-		// Video: 720p30 constrained-baseline H.264, RTP payload type 96.
+		// Video: up to 1080p60 constrained-baseline H.264, RTP payload type 96.
 		"-map", "0:v:0",
 		"-an",
-		"-vf", "fps=30,scale=-2:720:flags=fast_bilinear",
+		"-vf", "scale='min(1920,iw)':-2:flags=fast_bilinear",
+		"-fpsmax", "60",
 		"-c:v", "libx264",
 		"-profile:v", "baseline",
-		"-level:v", "3.1",
+		"-level:v", "4.2",
 		"-pix_fmt", "yuv420p",
 		"-preset", "superfast",
 		"-tune", "zerolatency",
-		"-threads:v", "2",
+		"-threads:v", "3",
 		"-bf", "0",
-		"-g", "30",
+		"-g", "60",
 		"-sc_threshold", "0",
 		"-force_key_frames", "expr:if(isnan(prev_forced_t),1,gte(t,prev_forced_t+1))",
-		"-b:v", "2800k",
-		"-maxrate", "2800k",
-		"-bufsize", "2800k",
+		"-b:v", "5000k",
+		"-maxrate", "5500k",
+		"-bufsize", "3500k",
 		"-f", "rtp",
 		"-payload_type", "96",
 		fmt.Sprintf("rtp://127.0.0.1:%d?pkt_size=1200", p.videoPort()),
@@ -341,6 +342,8 @@ func (p *mediaPipeline) launch(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting webrtc ffmpeg: %w", err)
 	}
+	// Favor the primary LL-HLS transcoder over on-demand WebRTC encoding under CPU contention.
+	_ = syscall.Setpriority(syscall.PRIO_PROCESS, cmd.Process.Pid, 5)
 	p.cmd = cmd
 
 	log.Infof("WebRTC media pipeline started (video rtp :%d, audio rtp :%d)", p.videoPort(), p.audioPort())

@@ -520,6 +520,13 @@ func Start() error {
 	http.HandleFunc("/api/admin/config/rtmps/certpath", middleware.RequireAdminAuth(admin.SetRTMPSCertPath))
 	http.HandleFunc("/api/admin/config/rtmps/keypath", middleware.RequireAdminAuth(admin.SetRTMPSKeyPath))
 
+	// Encrypted SRT ingest settings
+	http.HandleFunc("/api/admin/config/srt/enabled", middleware.RequireAdminAuth(admin.SetSRTEnabled))
+	http.HandleFunc("/api/admin/config/srt/port", middleware.RequireAdminAuth(admin.SetSRTServerPort))
+	http.HandleFunc("/api/admin/config/srt/passphrase", middleware.RequireAdminAuth(admin.SetSRTPassphrase))
+	http.HandleFunc("/api/admin/config/srt/streamid", middleware.RequireAdminAuth(admin.SetSRTStreamID))
+	http.HandleFunc("/api/admin/config/srt/latency", middleware.RequireAdminAuth(admin.SetSRTLatencyMS))
+
 	// Websocket host override
 	http.HandleFunc("/api/admin/config/sockethostoverride", middleware.RequireAdminAuth(admin.SetSocketHostOverride))
 

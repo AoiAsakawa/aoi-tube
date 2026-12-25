@@ -2224,6 +2224,32 @@
 					"gatingWarning": "注意：外部傳送無法執行付費牆（PPV / 會員限定 / 靜默模式）。需要付費牆的直播請維持自我託管。",
 					"description": "將傳送委派給託管服務（如 AWS IVS）、IVS 相容服務或其他節點；觀眾直接播放其 HLS URL。不需本地轉碼，節省 CPU。線上狀態透過輪詢該 URL 判斷。"
 				}
+			},
+			"srt": {
+				"title": "SRT（AES-256 加密串流）",
+				"aboutTitle": "關於加密 SRT 串流",
+				"aboutDescription": "SRT 使用 UDP ARQ 重傳與 AES-256 加密，可在高延遲跨國連線中抵抗掉包與亂序。由於交握中的 streamid 為明文傳輸，請使用專用公開識別碼與獨立密鑰，切勿填入 RTMP 金鑰。",
+				"obsUrlLabel": "OBS 串流網址範例：",
+				"copy": "複製",
+				"copied": "已複製",
+				"enableLabel": "啟用加密 SRT",
+				"passphraseSet": "已設定密碼",
+				"passphraseUnset": "未設定密碼",
+				"passphraseWarning": "在設定 10-79 字元 ASCII 密碼並重新啟動伺服器前，SRT 監聽不會啟動。",
+				"portLabel": "SRT UDP 連接埠",
+				"portTip": "接收 SRT 串流的 UDP 連接埠（預設 9000）。需要防火牆放行與 DNS-only 網域。",
+				"latencyLabel": "SRT 延遲（ms）",
+				"latencyTip": "ARQ 緩衝時間（預設 400ms，60ms RTT 連線建議 250-500ms）。",
+				"streamIdLabel": "SRT Stream ID（公開識別碼）",
+				"streamIdTip": "僅作資源識別（英數、_、-），請勿填入機密的 RTMP 串流金鑰。",
+				"passphraseLabel": "SRT AES-256 密碼（僅寫入）",
+				"passphraseTip": "儲存後不會再顯示。自動產生後請於離開頁面前複製 OBS 網址。",
+				"generate": "自動產生 32 字元",
+				"savePassphrase": "儲存密碼",
+				"passphraseLengthError": "密碼必須為 10-79 個可列印 ASCII 字元。",
+				"passphraseSaveError": "儲存 SRT 密碼失敗。",
+				"enableSaveError": "儲存 SRT 啟用設定失敗。",
+				"restartRequired": "需要重新啟動 AoiTube 伺服器以套用 SRT 設定。"
 			}
 		},
 		"fields": {

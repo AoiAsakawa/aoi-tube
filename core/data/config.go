@@ -1,10 +1,13 @@
 package data
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aoiasakawa/aoitube/config"
@@ -38,6 +41,11 @@ const (
 	rtmpsEnabledKey                      = "rtmps_enabled"
 	rtmpsCertPathKey                     = "rtmps_cert_path"
 	rtmpsKeyPathKey                      = "rtmps_key_path"
+	srtEnabledKey                        = "srt_enabled"
+	srtPortNumberKey                     = "srt_port_number"
+	srtPassphraseKey                     = "srt_passphrase"
+	srtStreamIDKey                       = "srt_stream_id"
+	srtLatencyMSKey                      = "srt_latency_ms"
 	serverMetadataTagsKey                = "server_metadata_tags"
 	directoryEnabledKey                  = "directory_enabled"
 	directoryRegistrationKeyKey          = "directory_registration_key"
@@ -151,6 +159,13 @@ func SetAdminPassword(key string) error {
 }
 
 // VerifyAdminPassword checks if the provided password matches the stored hash.
+var adminPasswordCache struct {
+	mu         sync.RWMutex
+	storedHash string
+	passDigest [sha256.Size]byte
+	valid      bool
+}
+
 func VerifyAdminPassword(password string) bool {
 	storedHash := GetAdminPassword()
 	if storedHash == "" {
@@ -158,7 +173,25 @@ func VerifyAdminPassword(password string) bool {
 	}
 	// Check if password is hashed (bcrypt hash starts with $2a$ or $2b$)
 	if strings.HasPrefix(storedHash, "$2a$") || strings.HasPrefix(storedHash, "$2b$") {
-		return utils.CompareHash(storedHash, password) == nil
+		digest := sha256.Sum256([]byte(password))
+		adminPasswordCache.mu.RLock()
+		if adminPasswordCache.valid &&
+			adminPasswordCache.storedHash == storedHash &&
+			subtle.ConstantTimeCompare(digest[:], adminPasswordCache.passDigest[:]) == 1 {
+			adminPasswordCache.mu.RUnlock()
+			return true
+		}
+		adminPasswordCache.mu.RUnlock()
+
+		if utils.CompareHash(storedHash, password) == nil {
+			adminPasswordCache.mu.Lock()
+			adminPasswordCache.storedHash = storedHash
+			adminPasswordCache.passDigest = digest
+			adminPasswordCache.valid = true
+			adminPasswordCache.mu.Unlock()
+			return true
+		}
+		return false
 	}
 	// Legacy: plain text comparison (for backwards compatibility during migration)
 	// This should be removed after migration period
@@ -474,6 +507,73 @@ func GetRTMPSKeyPath() string {
 // SetRTMPSKeyPath will set the path to the TLS private key.
 func SetRTMPSKeyPath(path string) error {
 	return _datastore.SetString(rtmpsKeyPathKey, path)
+}
+
+// GetSRTEnabled reports whether encrypted SRT ingest is enabled.
+func GetSRTEnabled() bool {
+	enabled, err := _datastore.GetBool(srtEnabledKey)
+	if err != nil {
+		return false
+	}
+	return enabled
+}
+
+// SetSRTEnabled enables or disables encrypted SRT ingest.
+func SetSRTEnabled(enabled bool) error {
+	return _datastore.SetBool(srtEnabledKey, enabled)
+}
+
+// GetSRTPortNumber returns the UDP port for SRT ingest (default 9000).
+func GetSRTPortNumber() int {
+	port, err := _datastore.GetNumber(srtPortNumberKey)
+	if err != nil || port <= 0 {
+		return 9000
+	}
+	return int(port)
+}
+
+// SetSRTPortNumber saves the UDP port for SRT ingest.
+func SetSRTPortNumber(port float64) error {
+	return _datastore.SetNumber(srtPortNumberKey, port)
+}
+
+// GetSRTPassphrase returns the AES-256 passphrase for SRT ingest.
+func GetSRTPassphrase() string {
+	pass, _ := _datastore.GetString(srtPassphraseKey)
+	return pass
+}
+
+// SetSRTPassphrase saves the AES-256 passphrase for SRT ingest.
+func SetSRTPassphrase(passphrase string) error {
+	return _datastore.SetString(srtPassphraseKey, passphrase)
+}
+
+// GetSRTStreamID returns the public SRT stream identifier (never a secret RTMP key).
+func GetSRTStreamID() string {
+	id, err := _datastore.GetString(srtStreamIDKey)
+	if err != nil || strings.TrimSpace(id) == "" {
+		return "live"
+	}
+	return id
+}
+
+// SetSRTStreamID saves the public SRT stream identifier.
+func SetSRTStreamID(streamID string) error {
+	return _datastore.SetString(srtStreamIDKey, streamID)
+}
+
+// GetSRTLatencyMS returns the SRT receive latency in milliseconds (default 400ms).
+func GetSRTLatencyMS() int {
+	ms, err := _datastore.GetNumber(srtLatencyMSKey)
+	if err != nil || ms <= 0 {
+		return 400
+	}
+	return int(ms)
+}
+
+// SetSRTLatencyMS saves the SRT receive latency in milliseconds.
+func SetSRTLatencyMS(ms float64) error {
+	return _datastore.SetNumber(srtLatencyMSKey, ms)
 }
 
 // GetServerMetadataTags will return the metadata tags.

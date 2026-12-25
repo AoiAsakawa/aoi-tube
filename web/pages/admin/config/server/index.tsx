@@ -7,6 +7,7 @@ import ServerConfig from '../../../../components/admin/config/server/ServerConfi
 import StorageConfig from '../../../../components/admin/config/server/StorageConfig';
 import BackupConfig from '../../../../components/admin/config/server/BackupConfig';
 import RTMPSConfig from '../../../../components/admin/config/server/RTMPSConfig';
+import SRTConfig from '../../../../components/admin/config/server/SRTConfig';
 import { ServerStatusContext } from '../../../../utils/server-status-context';
 
 import { AdminLayout } from '../../../../components/layouts/AdminLayout';
@@ -27,6 +28,7 @@ export default function PublicFacingDetails() {
 				<>
 					<ServerConfig />
 					<RTMPSConfig />
+					<SRTConfig />
 				</>
 			),
 		},

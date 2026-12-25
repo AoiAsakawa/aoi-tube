@@ -166,12 +166,21 @@ export interface RTMPSConfig {
 	keyPath: string;
 }
 
+export interface SRTConfig {
+	enabled: boolean;
+	port: number;
+	streamId: string;
+	latencyMs: number;
+	passphraseConfigured: boolean;
+}
+
 export interface ConfigDetails {
 	externalActions: ExternalAction[];
 	ffmpegPath: string;
 	instanceDetails: ConfigInstanceDetailsFields;
 	rtmpServerPort: string;
 	rtmps: RTMPSConfig;
+	srt?: SRTConfig;
 	s3: S3Field;
 	streamKeys: StreamKey[];
 	streamKeyOverridden: boolean;

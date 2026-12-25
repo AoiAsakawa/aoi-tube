@@ -303,8 +303,100 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 			// LEVELS_UPDATED also fires when hls.js finishes (re)building the level
 			// list, so the quality menu is populated even if MANIFEST_PARSED raced it.
 			hls.on(Hls.Events.LEVELS_UPDATED, updateLevels);
+			// Track disturbances and safely step Auto ABR back up one rung at a
+			// time after sustained stability (with exponential backoff if a step-up
+			// drops back down quickly).
+			let lastDisturbanceAt = Date.now();
+			let lastSwitchAt = Date.now();
+			let lastLevelIdx = -1;
+			let retryDelayMs = 30_000;
+			let pendingStepUpAt: number | null = null;
+			let pendingStepUpTarget = -1;
+
+			const markDisturbance = () => {
+				lastDisturbanceAt = Date.now();
+			};
+			const onWaitingOrStalled = () => markDisturbance();
+			video.addEventListener('waiting', onWaitingOrStalled);
+			video.addEventListener('stalled', onWaitingOrStalled);
+
+			const sortedLevelsByQuality = () =>
+				hls.levels
+					.map((l, idx) => ({ idx, height: l.height ?? 0, bitrate: l.bitrate ?? 0 }))
+					.sort((a, b) => a.height - b.height || a.bitrate - b.bitrate);
+
+			const abrRecoverTimer = dvrMode
+				? null
+				: setInterval(() => {
+						if (
+							selectedQualityRef.current !== 'auto' ||
+							document.hidden ||
+							video.paused ||
+							hls.currentLevel < 0 ||
+							hls.levels.length < 2
+						) {
+							return;
+						}
+						const now = Date.now();
+						if (now - lastSwitchAt >= 300_000) {
+							retryDelayMs = 30_000;
+						}
+						if (now - lastDisturbanceAt < retryDelayMs) {
+							return;
+						}
+						const ordered = sortedLevelsByQuality();
+						const pos = ordered.findIndex(item => item.idx === hls.currentLevel);
+						if (pos < 0 || pos >= ordered.length - 1) {
+							return;
+						}
+						// Require at least 2s of forward buffer before trying one rung higher.
+						let bufferedAhead = 0;
+						for (let i = 0; i < video.buffered.length; i += 1) {
+							if (
+								video.buffered.start(i) <= video.currentTime + 0.1 &&
+								video.buffered.end(i) >= video.currentTime
+							) {
+								bufferedAhead = video.buffered.end(i) - video.currentTime;
+								break;
+							}
+						}
+						if (bufferedAhead < 2.0) {
+							return;
+						}
+						const next = ordered[pos + 1];
+						const targetRate = next.bitrate > 0 ? next.bitrate : 6_000_000;
+						hls.bandwidthEstimate = Math.max(hls.bandwidthEstimate || 0, targetRate * 1.25);
+						hls.nextAutoLevel = next.idx;
+						pendingStepUpAt = now;
+						pendingStepUpTarget = next.idx;
+						lastDisturbanceAt = now;
+					}, 5_000);
+
 			hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
 				updateLevels();
+				const now = Date.now();
+				const prevQuality = lastLevelIdx >= 0 ? hls.levels[lastLevelIdx] : null;
+				const nextQuality = hls.levels[data.level];
+				const dropped =
+					prevQuality &&
+					nextQuality &&
+					((nextQuality.height ?? 0) < (prevQuality.height ?? 0) ||
+						((nextQuality.height ?? 0) === (prevQuality.height ?? 0) &&
+							(nextQuality.bitrate ?? 0) < (prevQuality.bitrate ?? 0)));
+				if (dropped) {
+					markDisturbance();
+					if (
+						pendingStepUpAt !== null &&
+						lastLevelIdx === pendingStepUpTarget &&
+						now - pendingStepUpAt <= 20_000
+					) {
+						retryDelayMs = Math.min(300_000, retryDelayMs * 2);
+						pendingStepUpAt = null;
+						pendingStepUpTarget = -1;
+					}
+				}
+				lastLevelIdx = data.level;
+				lastSwitchAt = now;
 				// Once the Auto step-up reaches the top rung, re-enable ABR so it can
 				// still drop on genuine starvation instead of staying hard-pinned.
 				if (autoRecoverTopRef.current !== null && data.level === autoRecoverTopRef.current) {
@@ -312,7 +404,14 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 					hls.loadLevel = -1;
 				}
 			});
+			hls.on(Hls.Events.FRAG_LOAD_EMERGENCY_ABORTED, markDisturbance);
 			hls.on(Hls.Events.ERROR, (_evt, data) => {
+				if (
+					data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR ||
+					data.type === Hls.ErrorTypes.NETWORK_ERROR
+				) {
+					markDisturbance();
+				}
 				if (!data.fatal) {
 					return;
 				}
@@ -323,6 +422,13 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 				} else {
 					console.error('hls.js fatal error', data);
 				}
+			});
+			hls.on(Hls.Events.DESTROYING, () => {
+				if (abrRecoverTimer !== null) {
+					clearInterval(abrRecoverTimer);
+				}
+				video.removeEventListener('waiting', onWaitingOrStalled);
+				video.removeEventListener('stalled', onWaitingOrStalled);
 			});
 		};
 

@@ -73,6 +73,13 @@ func GetServerConfig(w http.ResponseWriter, r *http.Request) {
 			CertPath: data.GetRTMPSCertPath(),
 			KeyPath:  data.GetRTMPSKeyPath(),
 		},
+		SRT: srtConfigResponse{
+			Enabled:              data.GetSRTEnabled(),
+			Port:                 data.GetSRTPortNumber(),
+			StreamID:             data.GetSRTStreamID(),
+			LatencyMS:            data.GetSRTLatencyMS(),
+			PassphraseConfigured: len(data.GetSRTPassphrase()) >= 10,
+		},
 		ChatDisabled:              data.GetChatDisabled(),
 		SilentStreamMode:          data.GetSilentStreamMode(),
 		RecordingEnabled:          data.GetRecordingEnabled(),
@@ -183,6 +190,7 @@ type serverConfigAdminResponse struct {
 	WebServerIP               string                          `json:"webServerIP"`
 	RTMPServerPort            int                             `json:"rtmpServerPort"`
 	RTMPS                     rtmpsConfigResponse             `json:"rtmps"`
+	SRT                       srtConfigResponse               `json:"srt"`
 	S3                        models.S3                       `json:"s3"`
 	VideoSettings             videoSettings                   `json:"videoSettings"`
 	YP                        yp                              `json:"yp"`
@@ -276,4 +284,12 @@ type rtmpsConfigResponse struct {
 	Port     int    `json:"port"`
 	CertPath string `json:"certPath"`
 	KeyPath  string `json:"keyPath"`
+}
+
+type srtConfigResponse struct {
+	Enabled              bool   `json:"enabled"`
+	Port                 int    `json:"port"`
+	StreamID             string `json:"streamId"`
+	LatencyMS            int    `json:"latencyMs"`
+	PassphraseConfigured bool   `json:"passphraseConfigured"`
 }

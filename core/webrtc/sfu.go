@@ -194,7 +194,7 @@ func buildWebRTCAPI() *webrtc.API {
 			PayloadType:        111,
 		}, webrtc.RTPCodecTypeAudio},
 		{webrtc.RTPCodecParameters{
-			RTPCodecCapability: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: 90000, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f", RTCPFeedback: videoRTCPFeedback},
+			RTPCodecCapability: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: 90000, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e02a", RTCPFeedback: videoRTCPFeedback},
 			PayloadType:        102,
 		}, webrtc.RTPCodecTypeVideo},
 		{webrtc.RTPCodecParameters{
@@ -372,7 +372,7 @@ func (s *SFU) BeginBroadcast(ffmpegPath string) uint64 {
 	s.ffmpegPath = ffmpegPath
 	s.videoTrack = videoTrack
 	s.audioTrack = audioTrack
-	s.videoRelay = newRTPRelay(videoTrack, 3000)
+	s.videoRelay = newRTPRelay(videoTrack, 1500)
 	s.audioRelay = newRTPRelay(audioTrack, 960)
 	s.cache = NewGOPCache()
 	s.parser = NewFLVParser(s.cache)
@@ -1092,7 +1092,7 @@ func (s *SFU) SetVideoTrack(track *webrtc.TrackLocalStaticRTP) {
 	defer s.mu.Unlock()
 	s.videoTrack = track
 	if track != nil {
-		s.videoRelay = newRTPRelay(track, 3000)
+		s.videoRelay = newRTPRelay(track, 1500)
 	}
 }
 

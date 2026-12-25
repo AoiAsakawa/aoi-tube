@@ -909,6 +909,131 @@ func SetRTMPSKeyPath(w http.ResponseWriter, r *http.Request) {
 	controllers.WriteSimpleResponse(w, true, "rtmps key path set")
 }
 
+// SetSRTEnabled enables or disables encrypted SRT ingest.
+func SetSRTEnabled(w http.ResponseWriter, r *http.Request) {
+	if !requirePOST(w, r) {
+		return
+	}
+	configValue, success := getValueFromRequest(w, r)
+	if !success {
+		return
+	}
+	enabled, ok := configValue.Value.(bool)
+	if !ok {
+		controllers.WriteSimpleResponse(w, false, "invalid boolean value")
+		return
+	}
+	if err := data.SetSRTEnabled(enabled); err != nil {
+		controllers.WriteSimpleResponse(w, false, err.Error())
+		return
+	}
+	controllers.WriteSimpleResponse(w, true, "srt enabled status set")
+}
+
+// SetSRTServerPort sets the UDP port for encrypted SRT ingest.
+func SetSRTServerPort(w http.ResponseWriter, r *http.Request) {
+	if !requirePOST(w, r) {
+		return
+	}
+	configValue, success := getValueFromRequest(w, r)
+	if !success {
+		return
+	}
+	port, ok := configValue.Value.(float64)
+	if !ok || port < 1 || port > 65535 {
+		controllers.WriteSimpleResponse(w, false, "invalid port number (must be 1-65535)")
+		return
+	}
+	if err := data.SetSRTPortNumber(port); err != nil {
+		controllers.WriteSimpleResponse(w, false, err.Error())
+		return
+	}
+	controllers.WriteSimpleResponse(w, true, "srt port set")
+}
+
+// SetSRTPassphrase sets the AES-256 passphrase for SRT ingest (write-only).
+func SetSRTPassphrase(w http.ResponseWriter, r *http.Request) {
+	if !requirePOST(w, r) {
+		return
+	}
+	configValue, success := getValueFromRequest(w, r)
+	if !success {
+		return
+	}
+	passphrase, ok := configValue.Value.(string)
+	if !ok {
+		controllers.WriteSimpleResponse(w, false, "invalid passphrase value")
+		return
+	}
+	if passphrase != "" {
+		if len(passphrase) < 10 || len(passphrase) > 79 {
+			controllers.WriteSimpleResponse(w, false, "passphrase must be 10-79 printable ASCII characters")
+			return
+		}
+		for i := 0; i < len(passphrase); i++ {
+			if passphrase[i] < 0x20 || passphrase[i] > 0x7e {
+				controllers.WriteSimpleResponse(w, false, "passphrase must contain printable ASCII characters only")
+				return
+			}
+		}
+	}
+	if err := data.SetSRTPassphrase(passphrase); err != nil {
+		controllers.WriteSimpleResponse(w, false, err.Error())
+		return
+	}
+	controllers.WriteSimpleResponse(w, true, "srt passphrase set")
+}
+
+// SetSRTStreamID sets the public SRT stream identifier (never a secret RTMP key).
+func SetSRTStreamID(w http.ResponseWriter, r *http.Request) {
+	if !requirePOST(w, r) {
+		return
+	}
+	configValue, success := getValueFromRequest(w, r)
+	if !success {
+		return
+	}
+	id, ok := configValue.Value.(string)
+	if !ok || len(id) < 1 || len(id) > 64 {
+		controllers.WriteSimpleResponse(w, false, "stream id must be 1-64 characters")
+		return
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		isValid := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+		if !isValid {
+			controllers.WriteSimpleResponse(w, false, "stream id must match [a-zA-Z0-9_-]{1,64}")
+			return
+		}
+	}
+	if err := data.SetSRTStreamID(id); err != nil {
+		controllers.WriteSimpleResponse(w, false, err.Error())
+		return
+	}
+	controllers.WriteSimpleResponse(w, true, "srt stream id set")
+}
+
+// SetSRTLatencyMS sets the SRT receive latency in milliseconds (120-2000).
+func SetSRTLatencyMS(w http.ResponseWriter, r *http.Request) {
+	if !requirePOST(w, r) {
+		return
+	}
+	configValue, success := getValueFromRequest(w, r)
+	if !success {
+		return
+	}
+	ms, ok := configValue.Value.(float64)
+	if !ok || ms < 120 || ms > 2000 {
+		controllers.WriteSimpleResponse(w, false, "latency must be 120-2000 ms")
+		return
+	}
+	if err := data.SetSRTLatencyMS(ms); err != nil {
+		controllers.WriteSimpleResponse(w, false, err.Error())
+		return
+	}
+	controllers.WriteSimpleResponse(w, true, "srt latency set")
+}
+
 // SetServerURL will handle the web config request to set the full server URL.
 func SetServerURL(w http.ResponseWriter, r *http.Request) {
 	if !requirePOST(w, r) {

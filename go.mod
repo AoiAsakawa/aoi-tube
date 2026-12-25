@@ -111,6 +111,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
 	github.com/bluenviron/gohlslib/v2 v2.4.10
 	github.com/bluenviron/mediacommon/v2 v2.11.0
+	github.com/datarhei/gosrt v0.15.0
 	github.com/google/uuid v1.6.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/joho/godotenv v1.5.1

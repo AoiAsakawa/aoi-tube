@@ -141,7 +141,7 @@ func wastefulBitrateOverviewMessage() string {
 	}
 
 	currentBroadcaster := core.GetBroadcaster()
-	if currentBroadcast == nil {
+	if currentBroadcaster == nil {
 		return ""
 	}
 

@@ -2224,6 +2224,32 @@
 					"gatingWarning": "주의: 외부 전송은 유료 게이트(PPV / 회원 전용 / 사일런트 모드)를 적용할 수 없습니다. 게이트가 필요한 방송은 자체 호스팅으로 유지하세요.",
 					"description": "관리형 서비스(예: AWS IVS), IVS 호환 서비스 또는 다른 노드에 전송을 위임하고, 시청자는 해당 HLS URL을 직접 재생합니다. 로컬 트랜스코딩이 없어 CPU를 절약합니다. 온라인 상태는 URL 폴링으로 판단합니다."
 				}
+			},
+			"srt": {
+				"title": "SRT (AES-256 암호화 송출)",
+				"aboutTitle": "암호화 SRT 인제스트 안내",
+				"aboutDescription": "SRT는 UDP ARQ 재전송과 AES-256 암호화를 사용해 지연이 있는 국제 회선에서도 패킷 순서 역전과 지터에 강합니다. streamid는 핸드셰이크 중 평문으로 전송되므로 RTMP 스트림 키 대신 전용 공개 ID와 별도 암호문을 사용하세요.",
+				"obsUrlLabel": "OBS 송출 URL 예시:",
+				"copy": "복사",
+				"copied": "복사됨",
+				"enableLabel": "암호화 SRT 활성화",
+				"passphraseSet": "암호문 설정됨",
+				"passphraseUnset": "암호문 미설정",
+				"passphraseWarning": "10~79자 ASCII 암호문을 설정하고 서버를 재시작하기 전에는 SRT 리스너가 시작되지 않아요.",
+				"portLabel": "SRT UDP 포트",
+				"portTip": "SRT 연결을 받을 UDP 포트 (기본: 9000). 방화벽 허용과 DNS-only 호스트명이 필요해요.",
+				"latencyLabel": "SRT 레이턴시 (ms)",
+				"latencyTip": "ARQ 복구 버퍼 시간 (기본: 400ms, RTT 60ms 회선은 250~500ms 권장).",
+				"streamIdLabel": "SRT Stream ID (공개 식별자)",
+				"streamIdTip": "리소스 식별 전용([a-zA-Z0-9_-]). 비밀 RTMP 스트림 키를 입력하지 마세요.",
+				"passphraseLabel": "SRT AES-256 암호문 (쓰기 전용)",
+				"passphraseTip": "저장 후 다시 표시되지 않아요. 자동 생성 후 페이지를 떠나기 전에 OBS URL을 복사하세요.",
+				"generate": "32자 자동 생성",
+				"savePassphrase": "암호문 저장",
+				"passphraseLengthError": "암호문은 10~79자 출력 가능 ASCII 문자여야 해요.",
+				"passphraseSaveError": "SRT 암호문 저장에 실패했어요.",
+				"enableSaveError": "SRT 활성화 설정 저장에 실패했어요.",
+				"restartRequired": "SRT 설정을 반영하려면 AoiTube 서버를 재시작해야 해요."
 			}
 		},
 		"fields": {

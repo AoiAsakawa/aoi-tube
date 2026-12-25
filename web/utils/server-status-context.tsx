@@ -49,6 +49,13 @@ const initialServerConfigState: ConfigDetails = {
 		certPath: '',
 		keyPath: '',
 	},
+	srt: {
+		enabled: false,
+		port: 9000,
+		streamId: 'live',
+		latencyMs: 400,
+		passphraseConfigured: false,
+	},
 	yp: {
 		enabled: false,
 		instanceUrl: '',
