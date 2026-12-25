@@ -13,6 +13,7 @@ import (
 	"github.com/aoiasakawa/aoitube/config"
 	"github.com/aoiasakawa/aoitube/core/chat"
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/core/media"
 	"github.com/aoiasakawa/aoitube/core/recording"
 	"github.com/aoiasakawa/aoitube/core/rtmp"
 	"github.com/aoiasakawa/aoitube/core/storageproviders"
@@ -141,6 +142,19 @@ func Start() error {
 	webhooks.InitWorkerPool()
 
 	notifications.Setup(data.GetStore())
+
+	// Optimize any pre-existing public images (offline banner, poster, OGP
+	// thumbnail, logo) in the background while the server is offline.
+	media.BackfillExisting(
+		utils.ValidatedFfmpegPath(data.GetFfMpegPath()),
+		map[string]string{
+			"offline":      data.GetOfflineMediaPath(),
+			"poster":       data.GetLivePosterPath(),
+			"notification": data.GetNotificationThumbnailPath(),
+			"logo":         data.GetLogoPath(),
+		},
+		IsStreamConnected,
+	)
 
 	return nil
 }

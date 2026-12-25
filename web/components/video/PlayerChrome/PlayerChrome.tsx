@@ -87,6 +87,8 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 }) => {
 	const { t } = useTranslation();
 	const rootRef = useRef<HTMLDivElement>(null);
+	const settingsRef = useRef<HTMLDivElement>(null);
+	const settingsBtnRef = useRef<HTMLButtonElement>(null);
 	const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const scrubbing = useRef(false);
 
@@ -167,17 +169,48 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 		return () => document.removeEventListener('fullscreenchange', onFs);
 	}, []);
 
+	// Close settings menu on outside pointerdown or Escape and restore focus.
+	useEffect(() => {
+		if (!menu) {
+			return undefined;
+		}
+		const onPointerDown = (e: PointerEvent) => {
+			const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+			if (settingsRef.current && !path.includes(settingsRef.current) && !settingsRef.current.contains(e.target as Node)) {
+				setMenu(null);
+			}
+		};
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				setMenu(null);
+				settingsBtnRef.current?.focus();
+			}
+		};
+		document.addEventListener('pointerdown', onPointerDown, true);
+		document.addEventListener('keydown', onKeyDown);
+		return () => {
+			document.removeEventListener('pointerdown', onPointerDown, true);
+			document.removeEventListener('keydown', onKeyDown);
+		};
+	}, [menu]);
+
+	const hasKeyboardFocus = useCallback(() => {
+		const active = document.activeElement;
+		return !!(active && rootRef.current?.contains(active) && active.matches?.(':focus-visible'));
+	}, []);
+
 	const showControls = useCallback(() => {
 		setVisible(true);
 		if (hideTimer.current) {
 			clearTimeout(hideTimer.current);
 		}
 		hideTimer.current = setTimeout(() => {
-			if (!videoRef.current?.paused && !menu) {
+			if (!videoRef.current?.paused && !menu && !hasKeyboardFocus()) {
 				setVisible(false);
 			}
 		}, 3000);
-	}, [menu, videoRef]);
+	}, [menu, videoRef, hasKeyboardFocus]);
 
 	const togglePlay = useCallback(() => {
 		const v = videoRef.current;
@@ -230,6 +263,44 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 		const t = ratio * duration;
 		setCurrent(t);
 		v.currentTime = t;
+	};
+
+	const seekBy = (delta: number) => {
+		if (dvrEnabled) {
+			// OwncastPlayer treats seeking within 8s of the live edge as "return to live".
+			// Jump back at least 10s when leaving the edge with ArrowLeft.
+			const effectiveDelta = atLiveEdge && delta < 0 ? Math.min(delta, -10) : delta;
+			const next = Math.min(
+				dvrDuration,
+				Math.max(0, (atLiveEdge ? dvrDuration : current) + effectiveDelta),
+			);
+			setCurrent(next);
+			onSeekDvr?.(next);
+			return;
+		}
+		const v = videoRef.current;
+		if (!v || !duration) {
+			return;
+		}
+		const next = Math.min(duration, Math.max(0, current + delta));
+		setCurrent(next);
+		v.currentTime = next;
+	};
+
+	const onProgressKeyDown = (e: React.KeyboardEvent) => {
+		if (e.key === 'ArrowLeft') {
+			e.preventDefault();
+			seekBy(-5);
+		} else if (e.key === 'ArrowRight') {
+			e.preventDefault();
+			seekBy(5);
+		} else if (e.key === 'Home') {
+			e.preventDefault();
+			seekBy(-timelineTotal);
+		} else if (e.key === 'End') {
+			e.preventDefault();
+			seekBy(timelineTotal);
+		}
 	};
 
 	const onScrubStart = (e: React.PointerEvent) => {
@@ -305,10 +376,26 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 	return (
 		<div
 			ref={rootRef}
+			role="group"
+			aria-label={t('video.chrome.seek')}
+			tabIndex={0}
 			className={classNames(styles.root, { [styles.hidden]: !visible && playing })}
+			onFocus={showControls}
+			onBlur={() => {
+				if (playing && !menu) {
+					showControls();
+				}
+			}}
+			onKeyDown={e => {
+				if (e.target === rootRef.current && (e.key === ' ' || e.key === 'Enter')) {
+					e.preventDefault();
+					togglePlay();
+					showControls();
+				}
+			}}
 			onMouseMove={showControls}
 			onMouseLeave={() => {
-				if (playing && !menu) {
+				if (playing && !menu && !hasKeyboardFocus()) {
 					setVisible(false);
 				}
 			}}
@@ -347,12 +434,28 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 
 			<div className={styles.gradient} />
 
-			<div className={classNames(styles.bar, { [styles.barHidden]: !visible && playing })}>
+			<div
+				className={classNames(styles.bar, { [styles.barHidden]: !visible && playing })}
+				onFocusCapture={() => setVisible(true)}
+			>
 				{(!isLive || dvrEnabled) && (
-					<div className={styles.progress} onPointerDown={onScrubStart}>
-						<div className={styles.progressBuffered} style={{ width: `${bufferedPct}%` }} />
-						<div className={styles.progressPlayed} style={{ width: `${playedPct}%` }}>
-							<span className={styles.progressThumb} />
+					<div
+						className={styles.progress}
+						role="slider"
+						tabIndex={visible || !playing ? 0 : -1}
+						aria-label={t('video.chrome.seek')}
+						aria-valuemin={0}
+						aria-valuemax={Math.round(timelineTotal || 0)}
+						aria-valuenow={Math.round(timelinePos || 0)}
+						aria-valuetext={`${formatTime(timelinePos)} / ${formatTime(timelineTotal)}`}
+						onPointerDown={onScrubStart}
+						onKeyDown={onProgressKeyDown}
+					>
+						<div className={styles.progressTrack}>
+							<div className={styles.progressBuffered} style={{ width: `${bufferedPct}%` }} />
+							<div className={styles.progressPlayed} style={{ width: `${playedPct}%` }}>
+								<span className={styles.progressThumb} />
+							</div>
 						</div>
 					</div>
 				)}
@@ -407,8 +510,9 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 
 					<div className={styles.right}>
 						{((qualities && qualities.length > 0) || (rates && rates.length > 0)) && (
-							<div className={styles.settings}>
+							<div className={styles.settings} ref={settingsRef}>
 								<button
+									ref={settingsBtnRef}
 									type="button"
 									className={styles.iconBtn}
 									onClick={openSettings}

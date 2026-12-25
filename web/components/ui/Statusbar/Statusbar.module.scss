@@ -1,90 +1,108 @@
+@use '../../../styles/mixins.scss' as mixins;
+
 .statusbar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	height: var(--status-bar-height);
+	flex-wrap: wrap;
+	gap: 0.5rem 0.75rem;
+	box-sizing: border-box;
+	min-height: var(--status-bar-height);
 	width: 100%;
-	padding: 0 1.5rem;
-	color: rgba(255, 255, 255, 0.95);
-	background: linear-gradient(90deg, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.12) 100%);
-	backdrop-filter: blur(10px);
-	-webkit-backdrop-filter: blur(10px);
-	font-family: var(--theme-text-display-font-family);
-
+	padding: 0.45rem 1rem;
+	color: var(--color-panel-text);
+	background: var(--color-panel-bg);
+	border: 1px solid var(--color-panel-border-soft);
+	border-radius: var(--radius-md);
+	font-family: var(--theme-text-body-font-family);
 	font-size: 0.85rem;
-	font-weight: 600;
-	letter-spacing: 0.02em;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+
+	@include mixins.screen(tablet) {
+		border-left: none;
+		border-right: none;
+		border-radius: 0;
+		padding: 0.45rem 0.75rem;
+	}
 }
 
 .onlineMessage {
-	display: flex;
+	display: inline-flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: 0.55rem;
+	min-width: 0;
 
 	&::before {
 		content: '';
-		width: 9px;
-		height: 9px;
+		width: 8px;
+		height: 8px;
+		flex-shrink: 0;
 		background: #22c55e;
 		border-radius: 50%;
-		animation: livePulse 2s infinite;
-		box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
 	}
 }
 
-@keyframes livePulse {
-	0%,
-	100% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0.55;
-	}
+.durationText {
+	white-space: nowrap;
+}
+
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.rightGroup {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-left: auto;
 }
 
 .viewerCount {
-	display: flex;
+	display: inline-flex;
 	align-items: center;
-	gap: 0.5rem;
-	padding: 0.5rem 1rem;
-	background: var(--color-overlay-soft);
+	gap: 0.35rem;
+	padding: 0.2rem 0.65rem;
+	background: var(--color-chip-bg);
 	border-radius: var(--radius-pill);
-	font-weight: 700;
+	font-weight: 600;
+	font-size: 0.8rem;
 	border: 1px solid var(--color-panel-border-soft);
+	color: var(--color-panel-text);
 }
 
 .viewerIcon {
 	display: inline-flex;
-	color: #a78bfa;
-	font-size: 1rem;
+	color: var(--color-panel-link);
+	font-size: 0.9rem;
 }
 
-// Light theme: dark text on the brand-tinted translucent bar. The bar's
-// purple 15% gradient stays; over the light page it reads as a pale
-// periwinkle strip.
+// The video embed page keeps its dark backdrop in both themes.
 :global(:root[data-theme='light']) {
-	.statusbar {
-		color: #1a202c;
-	}
-
-	.viewerIcon {
-		color: #6544e9;
-	}
-
-	// The video embed page keeps its dark, appearance-driven backdrop in
-	// both themes, so restore the dark-theme colors there.
 	:global(.video-embed) {
 		.statusbar {
-			color: rgba(255, 255, 255, 0.95);
+			color: #f1f2f6;
+			background: #181a21;
+			border-color: #2e323d;
 		}
 
 		.viewerCount {
 			background: rgba(255, 255, 255, 0.1);
-			border-color: rgba(255, 255, 255, 0.1);
+			border-color: rgba(255, 255, 255, 0.14);
+			color: #f1f2f6;
 		}
 
 		.viewerIcon {
-			color: #a78bfa;
+			color: #a594ff;
 		}
 	}
 }

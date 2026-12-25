@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import CodeMirror from '@uiw/react-codemirror';
 import { bbedit } from '@uiw/codemirror-theme-bbedit';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { languages } from '@codemirror/language-data';
 
 import { ServerStatusContext } from '../../../../utils/server-status-context';
 import { useSiteTheme } from '../../../../utils/useSiteTheme';
@@ -106,7 +105,7 @@ export default function EditPageContent() {
 				theme={siteTheme === 'dark' ? 'dark' : bbedit}
 				height="200px"
 				onChange={handleEditorChange}
-				extensions={[markdown({ base: markdownLanguage, codeLanguages: languages })]}
+				extensions={[markdown({ base: markdownLanguage })]}
 			/>
 
 			<br />

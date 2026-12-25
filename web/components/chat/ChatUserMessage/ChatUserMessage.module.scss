@@ -1,7 +1,6 @@
-$border-style: 3px solid currentColor;
-$p-size: 8px;
-$p-h-size: 14px;
-$p-v-size: 10px;
+$border-style: 2px solid currentColor;
+$p-h-size: 10px;
+$p-v-size: 6px;
 
 .root {
 	* {
@@ -11,27 +10,22 @@ $p-v-size: 10px;
 	position: relative;
 	font-size: var(--chat-message-text-size);
 	padding: $p-v-size $p-h-size;
-	color: rgba(255, 255, 255, 0.95);
-	margin: 6px 8px;
-	border-radius: 0 12px 12px 0;
-	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-	background: linear-gradient(145deg, rgba(255, 255, 255, 0.03) 0%, transparent 100%);
+	color: var(--color-panel-text);
+	margin: 3px 4px;
+	border-radius: 0 6px 6px 0;
+	transition: background-color 0.14s ease;
+	background: transparent;
 
 	&:hover {
-		background: linear-gradient(
-			145deg,
-			rgba(255, 255, 255, 0.08) 0%,
-			rgba(255, 255, 255, 0.02) 100%
-		);
+		background: var(--color-overlay-faint);
 	}
 
 	.user {
 		display: flex;
 		align-items: center;
-		font-weight: 700;
-		font-size: 0.9em;
-		margin-bottom: 4px;
-		letter-spacing: 0.01em;
+		font-weight: 600;
+		font-size: 0.88em;
+		margin-bottom: 2px;
 	}
 
 	.message {
@@ -39,27 +33,24 @@ $p-v-size: 10px;
 		overflow-wrap: anywhere;
 		font-weight: 400;
 		position: relative;
-		line-height: 1.6;
+		line-height: 1.55;
 
 		mark {
-			padding-left: 0.4em;
-			padding-right: 0.4em;
-			padding-top: 0.1em;
-			padding-bottom: 0.1em;
-			color: #ffffff;
+			padding: 0.08em 0.35em;
+			color: #fff;
 			border-radius: var(--chat-text-highlight-border-radius);
-			background: var(--gradient-primary);
+			background: var(--theme-color-action);
 		}
 
 		a {
-			color: #a78bfa;
+			color: var(--color-panel-link);
 			text-decoration: none;
 			border-bottom: 1px solid transparent;
-			transition: all 0.2s ease;
+			transition: color 0.14s ease, border-color 0.14s ease;
 
 			&:hover {
-				color: #c4b5fd;
-				border-bottom-color: #c4b5fd;
+				color: var(--color-panel-link-hover);
+				border-bottom-color: var(--color-panel-link-hover);
 			}
 		}
 	}
@@ -67,43 +58,41 @@ $p-v-size: 10px;
 	&.ownMessage {
 		border-left: none;
 		border-right: $border-style;
-		border-radius: 12px 0 0 12px;
+		border-radius: 6px 0 0 6px;
 
 		.background {
 			position: absolute;
-			top: 0px;
-			left: 0px;
+			top: 0;
+			left: 0;
 			width: 100%;
 			height: 100%;
 			background-color: currentColor;
-			opacity: 0.08;
-			border-radius: 12px 0 0 12px;
+			opacity: 0.06;
+			border-radius: 6px 0 0 6px;
 			overflow: hidden;
 		}
-
 	}
 
 	.modMenuWrapper {
 		position: absolute;
 		display: none;
-		top: 5px;
-		right: 10px;
-		color: white;
+		top: 4px;
+		right: 8px;
+		color: var(--color-panel-text);
+
 		& button:focus,
 		& button:active {
 			display: block !important;
 		}
 
 		button {
-			background: var(--color-hover-bg);
-			color: white;
+			background: var(--color-panel-bg-alt);
+			color: var(--color-panel-text);
 			border-radius: 6px;
-			border-width: 0;
-			opacity: 0.8;
-			backdrop-filter: blur(10px);
+			border: 1px solid var(--color-panel-border-soft);
 
 			&:hover {
-				background: var(--color-overlay-medium);
+				background: var(--color-hover-bg);
 			}
 		}
 	}
@@ -114,39 +103,9 @@ $p-v-size: 10px;
 }
 
 .messagePadding {
-	padding: 0.5rem 8px 0px 8px;
+	padding: 0.35rem 6px 0 6px;
 }
 
 .messagePaddingCollapsed {
-	padding: 2px 8px 0px 8px;
-}
-
-// Light theme: dark text and black-tinted hover surfaces
-:global(:root[data-theme='light']) {
-	.root {
-		color: #1a202c;
-		background: linear-gradient(145deg, rgba(0, 0, 0, 0.02) 0%, transparent 100%);
-
-		&:hover {
-			background: linear-gradient(145deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.02) 100%);
-		}
-
-		.message a {
-			color: #6544e9;
-
-			&:hover {
-				color: #7a5cf3;
-				border-bottom-color: #7a5cf3;
-			}
-		}
-
-		.modMenuWrapper {
-			color: #2d3748;
-
-			// button background/hover theme via --color-hover-bg / --color-overlay-medium
-			button {
-				color: #2d3748;
-			}
-		}
-	}
+	padding: 1px 6px 0 6px;
 }

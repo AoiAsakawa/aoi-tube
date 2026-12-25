@@ -1,66 +1,43 @@
 @use '../../../styles/mixins.scss' as mixins;
 
 .root {
-	width: var(--chat-col-width);
-	background: rgba(16, 19, 28, 0.92);
-	border-left: 1px solid rgba(255, 255, 255, 0.08);
-	position: fixed;
-	right: 0;
-	bottom: 0;
-	top: var(--header-height);
-	z-index: 100;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	box-sizing: border-box;
+	background: var(--color-panel-bg);
 	display: flex;
 	flex-direction: column;
-	height: calc(100vh - var(--header-height));
-	box-shadow: -8px 0 24px rgba(0, 0, 0, 0.25);
+	overflow: hidden;
+}
+
+:global(:root[data-theme='light']) {
+	.root {
+		background: var(--color-panel-bg);
+	}
+}
+
+.loading {
+	align-items: center;
+	justify-content: center;
+}
+
+.root > .panelHeader {
+	flex: 0 0 auto;
+	height: auto;
+	padding: 10px 14px;
+	font-size: 0.78rem;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--color-panel-text-muted);
+	border-bottom: 1px solid var(--color-panel-border-soft);
 
 	@include mixins.screen(tablet) {
 		display: none;
 	}
 }
 
-// Light theme: white translucent chat column matching the header/footer
-:global(:root[data-theme='light']) {
-	.root {
-		background: rgba(255, 255, 255, 0.94);
-		border-left: 1px solid rgba(0, 0, 0, 0.08);
-		box-shadow: -8px 0 24px rgba(30, 40, 80, 0.08);
-	}
-}
-
-// Pre-login state: keep the full column width so the chat doesn't jump
-// from a narrow strip to full width once the user record arrives.
-.loading {
-	align-items: center;
-	justify-content: center;
-}
-
-/*
-Direct children of the column.
-
-The chat lives in .panelBody (below); it, the ranking and the header each
-declare their own flex sizing. There is deliberately NO generic `.root > div`
-rule: it used to force flex-grow:1/height:100% onto EVERY direct child, so the
-supporter ranking (a div) stretched to the full column height and pushed the
-chat out of view.
-*/
-
-// Column label above the chat: matches the header chrome so the panel reads
-// as a deliberate surface even when there are no messages yet.
-.root > .panelHeader {
-	flex: 0 0 auto;
-	height: auto;
-	padding: 10px 16px;
-	font-size: 0.8rem;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--color-panel-text-muted);
-	border-bottom: 1px solid var(--color-panel-border-soft);
-}
-
-// Fills the column below the panel header; min-height: 0 lets the chat's
-// message list shrink instead of overflowing the fixed-height column.
 .root > .panelBody {
 	flex: 1 1 0;
 	width: 100%;

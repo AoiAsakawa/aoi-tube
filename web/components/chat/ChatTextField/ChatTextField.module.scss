@@ -3,168 +3,141 @@
 .root {
 	position: relative;
 	display: flex;
-	bottom: 0px;
+	box-sizing: border-box;
+	bottom: 0;
 	width: 100%;
-
-	padding: 1em;
+	padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
 	overflow-x: hidden;
-	background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.2) 100%);
+	background: var(--color-panel-bg);
 
 	.inputWrap {
 		position: relative;
 		display: flex;
-		color: rgba(255, 255, 255, 0.9);
-		background: linear-gradient(
-			145deg,
-			var(--color-overlay-soft) 0%,
-			var(--color-overlay-faint) 100%
-		);
-		border: 1px solid rgba(255, 255, 255, 0.12);
-		border-radius: 28px;
-		bottom: 0px;
+		align-items: center;
+		box-sizing: border-box;
+		color: var(--color-panel-text);
+		background: var(--color-field-bg);
+		border: 1px solid var(--color-field-border);
+		border-radius: 10px;
 		width: 100%;
-		padding: 0.5rem 0.6rem;
+		min-height: 44px;
+		padding: 0.25rem 0.35rem 0.25rem 0.6rem;
 		overflow-x: hidden;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+		transition: border-color 0.16s ease, box-shadow 0.16s ease;
 
 		&:focus-within {
-			background: linear-gradient(
-				145deg,
-				rgba(255, 255, 255, 0.15) 0%,
-				rgba(255, 255, 255, 0.08) 100%
-			);
-			border-color: rgba(167, 139, 250, 0.6);
-			box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+			border-color: var(--color-panel-link);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-color-action) 28%, transparent);
 		}
 	}
 
 	.maxCharacters {
-		border-style: solid;
-		border-width: 2px;
-		border-color: #f43f5e;
-		border-radius: 28px;
-		animation: shake 0.3s ease-in-out;
-	}
-
-	@keyframes shake {
-		0%,
-		100% {
-			transform: translateX(0);
-		}
-		25% {
-			transform: translateX(-4px);
-		}
-		75% {
-			transform: translateX(4px);
-		}
+		border-color: #e11d48;
 	}
 
 	div[role='textbox'] {
 		font-size: 14px;
 		font-weight: 400;
-		padding: 0.5rem 0.6rem;
+		line-height: 1.45;
+		padding: 0.45rem 0.25rem;
 		background-color: transparent;
 		border: none;
-		color: rgba(255, 255, 255, 0.95);
+		color: var(--color-panel-text);
 		box-shadow: none;
+		min-height: 22px;
+
+		@include mixins.screen(tablet) {
+			font-size: 16px; // Prevent iOS Safari auto-zoom on focus
+		}
 
 		&:focus {
 			outline: none !important;
 		}
 		& > p {
-			margin: 0px;
+			margin: 0;
 		}
+	}
 
-		&::placeholder {
-			color: var(--color-field-placeholder);
-		}
+	// Slate renders placeholders as <span data-slate-placeholder="true"> with inline opacity: 0.333.
+	:global([data-slate-placeholder]) {
+		color: var(--color-field-placeholder) !important;
+		opacity: 1 !important;
+		pointer-events: none;
+	}
+}
+
+.emojiButton,
+.donationButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	border: none;
+	background: transparent;
+	cursor: pointer;
+	padding: 0;
+	border-radius: 8px;
+	font-size: 1rem;
+	transition: background-color 0.15s ease, color 0.15s ease;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-panel-link);
+		outline-offset: 1px;
 	}
 }
 
 .emojiButton {
-	border: none;
-	background: none;
-	cursor: pointer;
-	padding: 0 0.5rem;
-	color: rgba(255, 255, 255, 0.6);
-	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-	border-radius: 50%;
+	color: var(--color-panel-text-muted);
 
 	&:hover {
-		color: #fbbf24;
-		transform: scale(1.1);
-		background: rgba(251, 191, 36, 0.1);
+		color: var(--color-panel-text);
+		background: var(--color-hover-bg);
 	}
 }
 
 .donationButton {
-	border: none;
-	background: none;
-	cursor: pointer;
-	padding: 0 0.5rem;
-	color: #ffc107;
-	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-	border-radius: 50%;
-	font-size: 1.1rem;
+	color: #f59e0b;
 
 	&:hover {
-		color: #ff9800;
-		transform: scale(1.1);
-		background: rgba(255, 193, 7, 0.15);
-	}
-}
-
-// Light theme: light input pill with dark text
-:global(:root[data-theme='light']) {
-	.root {
-		background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.03) 100%);
-
-		.inputWrap {
-			color: #1a202c;
-			background: linear-gradient(145deg, #ffffff 0%, #f5f7fa 100%);
-			border: 1px solid rgba(0, 0, 0, 0.12);
-			box-shadow: 0 2px 8px rgba(30, 40, 80, 0.08);
-
-			&:focus-within {
-				background: #ffffff;
-				border-color: rgba(101, 68, 233, 0.5);
-				box-shadow: 0 0 0 3px rgba(101, 68, 233, 0.12);
-			}
-		}
-
-		div[role='textbox'] {
-			color: #1a202c;
-			// placeholder color themes via --color-field-placeholder
-		}
-	}
-
-	.emojiButton {
-		color: rgba(0, 0, 0, 0.5);
+		color: #fbbf24;
+		background: rgba(245, 158, 11, 0.14);
 	}
 }
 
 .sendButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
 	border: none;
-	background: var(--gradient-primary);
+	background: var(--theme-color-action);
 	cursor: pointer;
-	padding: 0.6rem 1.2rem;
-	border-radius: var(--radius-pill);
-	color: white;
-	font-weight: 600;
-	font-size: 0.9rem;
-	margin-left: 0.6rem;
-	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-	box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+	padding: 0;
+	border-radius: 8px;
+	color: #fff;
+	font-size: 0.95rem;
+	margin-left: 4px;
+	flex-shrink: 0;
+	transition: background-color 0.15s ease;
 
 	&:hover {
-		transform: translateY(-1px);
-		box-shadow: 0 4px 14px rgba(99, 102, 241, 0.45);
-		filter: brightness(1.08);
+		background: color-mix(in oklab, var(--theme-color-action) 88%, white);
 	}
 
-	&:active {
-		transform: translateY(0);
-		box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+	&:focus-visible {
+		outline: 2px solid var(--color-panel-link);
+		outline-offset: 2px;
+	}
+}
+
+:global(:root[data-theme='light']) {
+	.donationButton {
+		color: #b45309;
+
+		&:hover {
+			background: rgba(180, 83, 9, 0.1);
+		}
 	}
 }

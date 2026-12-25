@@ -3,7 +3,7 @@ import Link from '@components/compat/Link';
 import Head from '@components/compat/Head';
 import { differenceInSeconds } from 'date-fns';
 import { useRouter } from '@components/compat/router';
-import { Layout, Menu, Alert, Button, Dropdown, Space, Tooltip } from 'antd';
+import { Layout, Menu, Alert, Button, Dropdown, Drawer, Space, Tooltip } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import classNames from 'classnames';
@@ -19,6 +19,8 @@ import { ComposeFederatedPost } from './ComposeFederatedPost';
 import { UpdateArgs } from '../../types/config-section';
 import { FatalErrorStateModal } from '../modals/FatalErrorStateModal/FatalErrorStateModal';
 import { useSiteTheme } from '../../utils/useSiteTheme';
+import type { ThemePreference } from '../../utils/theme-store';
+import { useMediaQuery } from '../../utils/use-media-query';
 import { SUPPORTED_LANGUAGES, changeLanguage } from '../../i18n';
 
 // Lazy loaded components
@@ -32,6 +34,14 @@ const SunToggleIcon = dynamic(() => import('@ant-design/icons/SunOutlined'), {
 });
 
 const MoonToggleIcon = dynamic(() => import('@ant-design/icons/MoonOutlined'), {
+	ssr: false,
+});
+
+const MenuOutlined = dynamic(() => import('@ant-design/icons/MenuOutlined'), {
+	ssr: false,
+});
+
+const CloseOutlined = dynamic(() => import('@ant-design/icons/CloseOutlined'), {
 	ssr: false,
 });
 
@@ -99,10 +109,18 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 
 	const [currentStreamTitle, setCurrentStreamTitle] = useState('');
 	const [postModalDisplayed, setPostModalDisplayed] = useState(false);
+	const [mobileNavOpen, setMobileNavOpen] = useState(false);
+	const isMobileAdmin = useMediaQuery('(max-width: 991.98px)');
 
 	const alertMessage = useContext(AlertMessageContext);
-	const { theme: siteTheme, toggleTheme } = useSiteTheme();
+	const { theme: siteTheme, preference, setThemePreference } = useSiteTheme();
 	const { t, i18n } = useTranslation();
+
+	const themeMenuItems = [
+		{ key: 'system', label: t('ui.header.themeSystem') },
+		{ key: 'dark', label: t('ui.header.themeDark') },
+		{ key: 'light', label: t('ui.header.themeLight') },
+	];
 
 	// Follow the viewer-side header: fall back to English when the detected
 	// language is not one of the supported ones.
@@ -484,6 +502,66 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		);
 	}, []);
 
+	useEffect(() => {
+		setMobileNavOpen(false);
+	}, [route]);
+
+	const navContent = (
+		<>
+			{/* Demoted from h1 so each admin view has exactly one h1: the
+			    page content's AdminPageHeader. */}
+			<span className="owncast-title">
+				<span className="logo-container">
+					{/* The operator-configured site logo, matching the viewer header. */}
+					<img src="/logo" alt="" />
+				</span>
+				<span className="title-label">
+					{t('admin.layout.mainLayout.adminDashboardTitle', {
+						name: instanceDetails?.name || 'AoiTube',
+					})}
+				</span>
+				{isMobileAdmin && (
+					<Button
+						type="text"
+						size="small"
+						aria-label={t('admin.layout.mainLayout.closeMenu')}
+						icon={<CloseOutlined />}
+						onClick={() => setMobileNavOpen(false)}
+						style={{ marginLeft: 'auto', color: '#d7dae3' }}
+					/>
+				)}
+			</span>
+			{isMobileAdmin && federationEnabled && (
+				<div style={{ padding: '0 12px 12px' }}>
+					<Button
+						block
+						icon={<EditOutlined />}
+						onClick={() => {
+							setMobileNavOpen(false);
+							handleCreatePostButtonPressed();
+						}}
+					>
+						{t('admin.layout.mainLayout.composePost')}
+					</Button>
+				</div>
+			)}
+			<Menu
+				theme="dark"
+				mode="inline"
+				className="menu-container"
+				items={menuItems}
+				selectedKeys={[route || '/admin']}
+				openKeys={openKeys}
+				onOpenChange={onOpenChange}
+				onClick={() => {
+					if (isMobileAdmin) {
+						setMobileNavOpen(false);
+					}
+				}}
+			/>
+		</>
+	);
+
 	return (
 		<Layout id="admin-page" className={appClass}>
 			<Head>
@@ -500,47 +578,42 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 				/>
 			)}
 
-			{/* Collapses off-canvas below the lg breakpoint: without this the
-			    fixed 240px rail crushed phone-width admin pages into an
-			    unusable ~130px column. The zero-width trigger renders antd's
-			    floating handle so the menu stays reachable when collapsed. */}
-			<Sider
-				width={240}
-				className="side-nav"
-				theme="dark"
-				breakpoint="lg"
-				collapsedWidth={0}
-				// Sits below the fixed header and above every page surface —
-				// at the default position the header intercepted its clicks.
-				zeroWidthTriggerStyle={{ top: 76, zIndex: 1100 }}
-			>
-				{/* Demoted from h1 so each admin view has exactly one h1: the
-				    page content's AdminPageHeader. */}
-				<span className="owncast-title">
-					<span className="logo-container">
-						{/* The operator-configured site logo, matching the viewer header. */}
-						<img src="/logo" alt="" />
-					</span>
-					<span className="title-label">
-						{t('admin.layout.mainLayout.adminDashboardTitle', {
-							name: instanceDetails?.name || 'AoiTube',
-						})}
-					</span>
-				</span>
-				<Menu
-					theme="dark"
-					mode="inline"
-					className="menu-container"
-					items={menuItems}
-					selectedKeys={[route || '/admin']}
-					openKeys={openKeys}
-					onOpenChange={onOpenChange}
-				/>
-			</Sider>
+			{!isMobileAdmin && (
+				<Sider width={240} className="side-nav" theme="dark" trigger={null}>
+					{navContent}
+				</Sider>
+			)}
+
+			{isMobileAdmin && (
+				<Drawer
+					placement="left"
+					open={mobileNavOpen}
+					onClose={() => setMobileNavOpen(false)}
+					width={260}
+					closable
+					aria-label={t('admin.layout.mainLayout.openMenu')}
+					className="admin-mobile-drawer"
+					styles={{
+						body: { padding: 0, backgroundColor: '#14161d' },
+						header: { display: 'none' },
+					}}
+				>
+					{navContent}
+				</Drawer>
+			)}
 
 			<Layout className="layout-main">
 				<Header className="layout-header">
-					<Space direction="horizontal">
+					<Space direction="horizontal" className="layout-header-left">
+						{isMobileAdmin && (
+							<Button
+								type="text"
+								size="small"
+								aria-label={t('admin.layout.mainLayout.openMenu')}
+								icon={<MenuOutlined />}
+								onClick={() => setMobileNavOpen(true)}
+							/>
+						)}
 						{/* Quick jump to the viewer-facing site in a new tab. */}
 						<Button
 							type="text"
@@ -552,7 +625,7 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 						>
 							{t('admin.layout.mainLayout.viewSite')}
 						</Button>
-						{federationEnabled && (
+						{federationEnabled && !isMobileAdmin && (
 							<Tooltip title={t('admin.layout.mainLayout.composePostTooltip')}>
 								<Button
 									type="link"
@@ -575,22 +648,24 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 							onChange={handleStreamTitleChanged}
 						/>
 					</div>
-					<Space direction="horizontal">
-						<Tooltip
-							title={
-								siteTheme === 'dark'
-									? t('admin.layout.mainLayout.switchToLight')
-									: t('admin.layout.mainLayout.switchToDark')
-							}
+					<Space direction="horizontal" className="layout-header-right">
+						<Dropdown
+							menu={{
+								items: themeMenuItems,
+								selectable: true,
+								selectedKeys: [preference],
+								onClick: ({ key }) => setThemePreference(key as ThemePreference),
+							}}
+							trigger={['click']}
+							placement="bottomRight"
 						>
 							<Button
 								type="text"
 								size="small"
 								aria-label={t('admin.layout.mainLayout.themeToggle')}
-								onClick={toggleTheme}
 								icon={siteTheme === 'dark' ? <SunToggleIcon /> : <MoonToggleIcon />}
 							/>
-						</Tooltip>
+						</Dropdown>
 						<Dropdown
 							menu={{
 								items: SUPPORTED_LANGUAGES.map(l => ({ key: l.code, label: l.label })),

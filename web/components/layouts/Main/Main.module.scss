@@ -3,14 +3,18 @@
 .layout {
 	// this margin is for fixed header
 	padding-top: var(--header-height);
-	background: linear-gradient(180deg, #0d0d14 0%, #12121a 100%);
+	background: var(--color-panel-bg-deep);
 	min-height: 100vh;
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
 
 	position: relative;
 
 	// add some spacing between the last row of content and the footer
 	.footerContainer {
-		margin-top: 5em;
+		margin-top: auto;
+		padding-top: 3rem;
 	}
 }
 
@@ -24,10 +28,9 @@
 	z-index: 999;
 }
 
-// Light theme: match the light page gradient defined in globals.scss
-// (the layout background covers the body gradient).
+// Light theme inherits --color-panel-bg-deep automatically.
 :global(:root[data-theme='light']) {
 	.layout {
-		background: linear-gradient(180deg, #f2f4fa 0%, #e6eaf3 100%);
+		background: var(--color-panel-bg-deep);
 	}
 }

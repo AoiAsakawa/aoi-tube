@@ -44,10 +44,9 @@ $desktop: 1024px;
 // bottom page panel). Panels usually want --radius-lg; override after
 // including when needed.
 @mixin surface-translucent {
-	background: var(--color-panel-bg-translucent);
-	backdrop-filter: blur(12px);
+	background: var(--color-panel-bg);
 	border: 1px solid var(--color-panel-border-soft);
-	border-radius: var(--radius-lg);
+	border-radius: var(--radius-md);
 	box-shadow: var(--shadow-card);
 }
 
@@ -55,19 +54,18 @@ $desktop: 1024px;
 // never apply to static surfaces.
 @mixin surface-interactive {
 	transition:
-		transform 0.2s ease,
-		border-color 0.2s ease,
-		box-shadow 0.2s ease;
+		border-color 0.16s ease,
+		background-color 0.16s ease,
+		box-shadow 0.16s ease;
 
 	&:hover,
 	&:focus-visible {
-		transform: translateY(-3px);
 		border-color: var(--theme-color-action);
 		box-shadow: var(--shadow-hover);
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--theme-color-action);
+		outline: 2px solid var(--color-panel-link);
 		outline-offset: 2px;
 	}
 }

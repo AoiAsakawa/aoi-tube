@@ -1,6 +1,6 @@
 import { formatDistanceToNow, intervalToDuration } from 'date-fns';
 import { getDateFnsLocale } from '../../../utils/dateFnsLocale';
-import { FC, useEffect, useState } from 'react';
+import { FC, ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import dynamic from '@components/compat/dynamic';
@@ -8,7 +8,6 @@ import classNames from 'classnames';
 import styles from './Statusbar.module.scss';
 
 // Lazy loaded components
-
 const EyeFilled = dynamic(() => import('@ant-design/icons/EyeFilled'), {
 	ssr: false,
 });
@@ -18,6 +17,9 @@ export type StatusbarProps = {
 	lastConnectTime?: Date;
 	lastDisconnectTime?: Date;
 	viewerCount: number;
+	// Optional in-flow controls (e.g. WebRTC low-latency switch) placed on the
+	// right so they never sit underneath the sticky mobile player.
+	actions?: ReactNode;
 	className?: string;
 };
 
@@ -44,6 +46,7 @@ export const Statusbar: FC<StatusbarProps> = ({
 	lastConnectTime = null,
 	lastDisconnectTime = null,
 	viewerCount,
+	actions,
 	className,
 }) => {
 	const { t, i18n } = useTranslation();
@@ -58,31 +61,46 @@ export const Statusbar: FC<StatusbarProps> = ({
 	}, []);
 
 	let onlineMessage = '';
-	let rightSideMessage: any;
+	let rightSideMessage: ReactNode = null;
 	if (online && lastConnectTime) {
 		const duration = makeDurationString(new Date(lastConnectTime), t);
-		onlineMessage = online ? t('ui.statusbar.streamingFor', { duration }) : t('ui.statusbar.offline');
-		rightSideMessage = viewerCount > 0 && (
-			<>
-				<span className={styles.viewerIcon}>
-					<EyeFilled />
-				</span>
-				<span>{` ${viewerCount}`}</span>
-			</>
-		);
+		onlineMessage = t('ui.statusbar.streamingFor', { duration });
+		if (viewerCount > 0) {
+			rightSideMessage = (
+				<>
+					<span className={styles.viewerIcon} aria-hidden="true">
+						<EyeFilled />
+					</span>
+					<span>{viewerCount}</span>
+				</>
+			);
+		}
 	} else if (!online) {
 		onlineMessage = t('ui.statusbar.offline');
 		if (lastDisconnectTime) {
 			rightSideMessage = t('ui.statusbar.lastLive', {
-				time: formatDistanceToNow(new Date(lastDisconnectTime), { locale: getDateFnsLocale(i18n.language) }),
+				time: formatDistanceToNow(new Date(lastDisconnectTime), {
+					locale: getDateFnsLocale(i18n.language),
+				}),
 			});
 		}
 	}
 
 	return (
-		<div className={classNames(styles.statusbar, className)} role="status">
-			<span className={styles.onlineMessage}>{onlineMessage}</span>
-			<span className={styles.viewerCount}>{rightSideMessage}</span>
+		<div className={classNames(styles.statusbar, className)}>
+			{/* Keep the second-by-second timer outside role="status" to avoid spamming screen readers. */}
+			<span className={styles.onlineMessage}>
+				<span className={styles.srOnly} role="status">
+					{online ? t('video.chrome.live') : t('ui.statusbar.offline')}
+				</span>
+				<span className={styles.durationText}>{onlineMessage}</span>
+			</span>
+			{(rightSideMessage || actions) && (
+				<div className={styles.rightGroup}>
+					{rightSideMessage && <span className={styles.viewerCount}>{rightSideMessage}</span>}
+					{actions}
+				</div>
+			)}
 		</div>
 	);
 };

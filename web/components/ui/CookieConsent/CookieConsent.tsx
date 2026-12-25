@@ -1,9 +1,7 @@
 import { FC, useState, useEffect } from 'react';
-import { Button, Space, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import styles from './CookieConsent.module.scss';
-
-const { Text } = Typography;
+import primStyles from '../viewer-primitives/ViewerPrimitives.module.scss';
 
 const COOKIE_CONSENT_KEY = 'cookie_consent_accepted';
 
@@ -28,14 +26,16 @@ export const CookieConsent: FC = () => {
 	}
 
 	return (
-		<div className={styles.container}>
+		<div className={styles.container} role="region" aria-label={t('ui.cookieConsent.accept')}>
 			<div className={styles.content}>
-				<Text className={styles.text}>{t('ui.cookieConsent.message')}</Text>
-				<Space>
-					<Button type="primary" onClick={handleAccept}>
-						{t('ui.cookieConsent.accept')}
-					</Button>
-				</Space>
+				<span className={styles.text}>{t('ui.cookieConsent.message')}</span>
+				<button
+					type="button"
+					className={`${primStyles.nativeBtn} ${primStyles.nativeBtnPrimary}`}
+					onClick={handleAccept}
+				>
+					{t('ui.cookieConsent.accept')}
+				</button>
 			</div>
 		</div>
 	);

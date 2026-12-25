@@ -34,12 +34,12 @@
 }
 
 .backLink {
-	color: var(--theme-color-action);
+	color: var(--color-panel-link);
 	font-size: 0.9rem;
 	width: fit-content;
 
 	&:hover {
-		color: var(--theme-color-action-hover);
+		color: var(--color-panel-link-hover);
 		text-decoration: underline;
 	}
 }

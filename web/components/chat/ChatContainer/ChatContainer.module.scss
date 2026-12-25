@@ -52,14 +52,14 @@
 .virtuoso {
 	width: auto;
 	flex-grow: 1;
-	overflow-y: scroll;
+	overflow-y: auto;
 	overflow-x: hidden;
-	margin-bottom: 5px;
-	padding: 0.8rem;
-
-	// Fade effect at top
-	mask-image: linear-gradient(to bottom, transparent 0%, black 20px, black 100%);
-	-webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20px, black 100%);
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+	scrollbar-width: thin;
+	scrollbar-color: var(--color-scrollbar-thumb) transparent;
+	margin-bottom: 4px;
+	padding: 0.5rem 0.6rem;
 }
 
 .virtuoso::-webkit-scrollbar {
@@ -78,9 +78,9 @@
 }
 
 .chatTextField {
-	border-top: 1px solid rgba(255, 255, 255, 0.08);
-	padding: 0.5rem;
-	background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.1) 100%);
+	border-top: 1px solid var(--color-panel-border-soft);
+	padding: 0;
+	background: var(--color-panel-bg);
 }
 
 @keyframes show {
@@ -97,12 +97,8 @@
 // Light theme: flip the dark-tinted chrome around the message list
 :global(:root[data-theme='light']) {
 	.chatTextField {
-		border-top: 1px solid rgba(0, 0, 0, 0.08);
-		background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.03) 100%);
-	}
-
-	.virtuoso::-webkit-scrollbar {
-		background: rgba(0, 0, 0, 0.04);
+		border-top-color: var(--color-panel-border-soft);
+		background: var(--color-panel-bg);
 	}
 }
 

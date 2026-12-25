@@ -1,23 +1,11 @@
 import { FC } from 'react';
-import { Button, Dropdown } from 'antd';
+import { useTranslation } from 'react-i18next';
 import classNames from 'classnames';
-import dynamic from '@components/compat/dynamic';
 import styles from './ActionButtonMenu.module.scss';
+import primStyles from '../../ui/viewer-primitives/ViewerPrimitives.module.scss';
 import { ExternalAction } from '../../../interfaces/external-action';
-
-// Lazy loaded components
-
-const EllipsisOutlined = dynamic(() => import('@ant-design/icons/EllipsisOutlined'), {
-	ssr: false,
-});
-
-const HeartOutlined = dynamic(() => import('@ant-design/icons/HeartOutlined'), {
-	ssr: false,
-});
-
-const BellOutlined = dynamic(() => import('@ant-design/icons/BellOutlined'), {
-	ssr: false,
-});
+import { ViewerMenu, ViewerMenuItem } from '../../ui/viewer-primitives/ViewerMenu';
+import { BellIcon, EllipsisIcon, HeartIcon } from '../../ui/viewer-primitives/ViewerIcons';
 
 const NOTIFY_KEY = 'notify';
 const FOLLOW_KEY = 'follow';
@@ -41,20 +29,9 @@ export const ActionButtonMenu: FC<ActionButtonMenuProps> = ({
 	showNotifyItem,
 	className,
 }) => {
-	const onMenuClick = a => {
-		if (a.key === NOTIFY_KEY) {
-			notifyItemSelected();
-			return;
-		}
-		if (a.key === FOLLOW_KEY) {
-			followItemSelected();
-			return;
-		}
-		const action = actions.find(x => x.url === a.key);
-		externalActionSelected(action);
-	};
+	const { t } = useTranslation();
 
-	const items = actions.map(action => ({
+	const items: ViewerMenuItem[] = actions.map(action => ({
 		key: action.url,
 		label: (
 			<span className={styles.item}>
@@ -62,49 +39,34 @@ export const ActionButtonMenu: FC<ActionButtonMenuProps> = ({
 				{action.title}
 			</span>
 		),
+		onClick: () => externalActionSelected(action),
 	}));
 
 	if (showFollowItem) {
 		items.unshift({
 			key: FOLLOW_KEY,
-			label: (
-				<span className={styles.item}>
-					<HeartOutlined className={styles.icon} /> Follow this stream
-				</span>
-			),
+			icon: <HeartIcon size={15} />,
+			label: t('ui.actions.followStream'),
+			onClick: followItemSelected,
 		});
 	}
 
 	if (showNotifyItem) {
 		items.unshift({
 			key: NOTIFY_KEY,
-			label: (
-				<span className={styles.item}>
-					<BellOutlined className={styles.icon} />
-					Notify when live
-				</span>
-			),
+			icon: <BellIcon size={15} />,
+			label: t('ui.actions.notifyWhenLive'),
+			onClick: notifyItemSelected,
 		});
 	}
 
-	const dropdownClasses = classNames([styles.menu, className]);
-
 	return (
-		<Dropdown
-			menu={{ items, onClick: onMenuClick }}
-			placement="bottomRight"
-			trigger={['click']}
-			className={dropdownClasses}
-		>
-			<div className={styles.buttonWrap}>
-				<Button
-					type="default"
-					onClick={e => e.preventDefault()}
-					size="large"
-					icon={<EllipsisOutlined size={6} style={{ rotate: '90deg' }} />}
-					className={styles.menuButton}
-				/>
-			</div>
-		</Dropdown>
+		<ViewerMenu
+			items={items}
+			className={classNames(styles.menu, className)}
+			triggerClassName={classNames(primStyles.nativeBtn, styles.menuButton)}
+			triggerAriaLabel={t('video.chrome.settings')}
+			trigger={<EllipsisIcon size={16} />}
+		/>
 	);
 };

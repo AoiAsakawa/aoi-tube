@@ -1,20 +1,19 @@
 .root {
 	width: 100%;
 	box-sizing: border-box;
-	border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
-	padding: 8px 10px 10px;
+	border-bottom: 1px solid var(--color-panel-border-soft);
+	padding: 8px 12px 10px;
 	flex: 0 0 auto;
-	// Cap the ranking so a long list can never crowd the chat below it out of
-	// view; it scrolls past this height instead.
-	max-height: 40vh;
+	max-height: 36vh;
 	overflow-y: auto;
+	background: var(--color-panel-bg);
 }
 
 .header {
 	font-size: 12px;
 	font-weight: 700;
 	letter-spacing: 0.02em;
-	color: var(--theme-color-components-text-on-dark, #eee);
+	color: var(--color-panel-text);
 	margin-bottom: 6px;
 }
 
@@ -24,7 +23,7 @@
 	padding: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 4px;
 }
 
 .item {
@@ -44,23 +43,22 @@
 	border-radius: 50%;
 	font-size: 11px;
 	font-weight: 700;
-	background: rgba(255, 255, 255, 0.12);
-	color: #ddd;
+	background: var(--color-chip-bg);
+	color: var(--color-panel-text);
 }
 
-// Podium colors for the top three.
 .top:nth-child(1),
 .item:nth-child(1) .top {
-	background: #f5c518; // gold
-	color: #1a1a1a;
+	background: #f5c518;
+	color: #181b24;
 }
 .item:nth-child(2) .top {
-	background: #c0c0c8; // silver
-	color: #1a1a1a;
+	background: #c0c0c8;
+	color: #181b24;
 }
 .item:nth-child(3) .top {
-	background: #cd7f32; // bronze
-	color: #1a1a1a;
+	background: #cd7f32;
+	color: #181b24;
 }
 
 .name {
@@ -68,7 +66,7 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	color: var(--theme-color-components-text-on-dark, #eee);
+	color: var(--color-panel-text);
 }
 
 .amount {
@@ -76,4 +74,10 @@
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	color: #f5c518;
+}
+
+:global(:root[data-theme='light']) {
+	.amount {
+		color: #b45309;
+	}
 }

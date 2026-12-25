@@ -1,5 +1,3 @@
-import { Skeleton, Button } from 'antd';
-import MessageFilled from '@ant-design/icons/MessageFilled';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import dynamic from '@components/compat/dynamic';
@@ -11,9 +9,8 @@ import { useMediaQuery } from '../../../utils/use-media-query';
 
 import {
 	useClientConfig,
-	useChatMessages,
 	useCurrentUser,
-	useIsChatVisible,
+	useChatVisibleToggle,
 	useAppState,
 	useIsOnline,
 	useIsMobile,
@@ -24,32 +21,53 @@ import {
 } from '../../stores/zustand-store';
 
 import styles from './Content.module.scss';
-import { Sidebar } from '../Sidebar/Sidebar';
+import primStyles from '../viewer-primitives/ViewerPrimitives.module.scss';
 import { OfflineBanner } from '../OfflineBanner/OfflineBanner';
 import { Statusbar } from '../Statusbar/Statusbar';
-import { ChatMessage } from '../../../interfaces/chat-message.model';
 import { ExternalAction } from '../../../interfaces/external-action';
-import { Modal } from '../Modal/Modal';
 import { DesktopContent } from './DesktopContent';
 import { ContentHeader } from '../../common/ContentHeader/ContentHeader';
 import { MobileContent } from './MobileContent';
-import type { ChatModalProps } from '../../modals/ChatModal/ChatModal';
+import { useArchives } from '../../../utils/use-archives';
+import type { SidebarProps } from '../Sidebar/Sidebar';
+import { LazyAntdBoundary } from '../../../src/LazyAntdBoundary';
 
-// Lazy loaded components
+const NativeSkeleton: FC<{ rows?: number }> = ({ rows = 6 }) => (
+	<div className={primStyles.skeleton} aria-hidden="true">
+		{Array.from({ length: rows }).map((_, i) => (
+			<div
+				key={i}
+				className={primStyles.skeletonLine}
+				style={{ width: i === rows - 1 ? '65%' : '100%' }}
+			/>
+		))}
+	</div>
+);
 
-// The mobile chat sheet. A static import here pulled the whole chat (message
-// list, slate editor) into the first bundle and made the sidebar's own lazy
-// import of it pointless.
-const ChatModal = dynamic<ChatModalProps>(
-	() => import('../../modals/ChatModal/ChatModal').then(mod => mod.ChatModal),
-	{ ssr: false },
+const Modal = dynamic(() => import('../Modal/Modal').then(mod => mod.Modal), {
+	ssr: false,
+});
+
+// Lazy loaded components.
+// Keeping Sidebar (which pulls ChatContainer + Slate + Virtuoso) behind a
+// dynamic import ensures the offline viewer first-load bundle stays lean.
+const ChatHost = dynamic<SidebarProps>(
+	() => import('../Sidebar/Sidebar').then(mod => mod.Sidebar),
+	{
+		ssr: false,
+		loading: () => (
+			<div className={styles.chatSkeleton}>
+				<NativeSkeleton rows={6} />
+			</div>
+		),
+	},
 );
 
 const FollowModal = dynamic(
 	() => import('../../modals/FollowModal/FollowModal').then(mod => mod.FollowModal),
 	{
 		ssr: false,
-		loading: () => <Skeleton loading active paragraph={{ rows: 8 }} />,
+		loading: () => <NativeSkeleton rows={6} />,
 	},
 );
 
@@ -60,7 +78,7 @@ const BrowserNotifyModal = dynamic(
 		),
 	{
 		ssr: false,
-		loading: () => <Skeleton loading active paragraph={{ rows: 6 }} />,
+		loading: () => <NativeSkeleton rows={5} />,
 	},
 );
 
@@ -82,11 +100,14 @@ const WebRTCPlayer = dynamic(
 	},
 );
 
-// Strip of recent stream recordings. It renders nothing until the archive
-// list loads non-empty, so no loading skeleton is needed.
+// Strip of recent stream recordings. Reserve height while the chunk loads so
+// DesktopContent directly below does not shift when public archives exist.
 const ArchivesRow = dynamic(
 	() => import('../ArchivesRow/ArchivesRow').then(mod => mod.ArchivesRow),
-	{ ssr: false },
+	{
+		ssr: false,
+		loading: () => <div aria-hidden="true" style={{ minHeight: 268 }} />,
+	},
 );
 
 const ExternalModal = ({ externalActionToDisplay, setExternalActionToDisplay }) => {
@@ -113,29 +134,24 @@ const ExternalModal = ({ externalActionToDisplay, setExternalActionToDisplay }) 
 	);
 };
 
+type MobileTab = 'chat' | 'info' | 'archives';
+
 export const Content: FC = () => {
 	const { t } = useTranslation();
 	const appState = useAppState();
 	const clientConfig = useClientConfig();
-	const isChatVisible = useIsChatVisible();
+	const chatVisibleToggle = useChatVisibleToggle();
 	const currentUser = useCurrentUser();
 	const serverStatus = useServerStatus();
 	const isMobile = useIsMobile();
 	const setIsMobile = useSetIsMobile();
-	// Experimental WebRTC low-latency playback, opt-in and only offered when the
-	// operator has enabled WebRTC server-side. Off by default so the standard
-	// HLS experience is unchanged.
+	const hasPublicArchivesFlag = !!clientConfig.navigation?.hasPublicArchives;
+	const { archives, loading: archivesLoading } = useArchives(hasPublicArchivesFlag);
+	const hasArchives = hasPublicArchivesFlag && archives.length > 0;
+
 	const [lowLatencyMode, setLowLatencyMode] = useState(false);
 	const webRTCAvailable = !!serverStatus.protocol?.webrtcEnabled;
-	// Live DVR ("catch-up"): when the operator's stream is being recorded,
-	// viewers can rewind to the start via the growing /hls/dvr/ EVENT playlist.
-	// The live player owns the seek — dragging its bar back switches its source
-	// to DVR and returning to the edge restores the low-latency LL-HLS feed
-	// (YouTube-style), so this only needs to tell the player it's available.
 	const dvrAvailable = !!serverStatus.dvrAvailable;
-	// The store keeps chat messages as ChatMessage | SocketEvent; the previous
-	// Recoil compatibility layer performed the same cast internally.
-	const messages = useChatMessages() as ChatMessage[];
 	const online = useIsOnline();
 	const isChatAvailable = useIsChatAvailable();
 	const chatAuthenticated = useChatAuthenticated();
@@ -151,6 +167,8 @@ export const Content: FC = () => {
 		offlineMessage,
 		offlineMediaUrl,
 		offlineMediaType,
+		offlineMediaWidth,
+		offlineMediaHeight,
 		streamSchedule,
 		chatDisabled,
 		federation,
@@ -165,10 +183,6 @@ export const Content: FC = () => {
 	const { browser: browserNotifications } = notifications;
 	const { enabled: browserNotificationsEnabled } = browserNotifications;
 	const { online: isStreamLive } = serverStatus;
-	// When social auth is required, the server denies HLS/WebRTC to
-	// unauthenticated viewers, so mounting a player would only surface a
-	// cryptic manifest parse error in the console. Keep the placeholder up
-	// instead; Main.tsx overlays the forced login modal in this state.
 	const auth = clientConfig.authentication;
 	const playbackBlocked =
 		!!auth?.requireTwitterAuth &&
@@ -183,11 +197,8 @@ export const Content: FC = () => {
 	const [supportsBrowserNotifications, setSupportsBrowserNotifications] = useState(false);
 	const supportFediverseFeatures = fediverseEnabled;
 
-	const [showChatModal, setShowChatModal] = useState(false);
-
 	const externalActionSelected = (action: ExternalAction) => {
 		const { openExternally, url } = action;
-		// apply openExternally only if we don't have an HTML embed
 		if (openExternally && url) {
 			window.open(url, '_blank');
 		} else {
@@ -214,13 +225,7 @@ export const Content: FC = () => {
 		setLocalStorage(LOCAL_STORAGE_KEYS.hasDisplayedNotificationModal, true);
 	};
 
-	// The docked chat column needs real horizontal room: below 1024px it
-	// squeezed the player/content to half width on tablets, so mid-size
-	// screens use the floating chat button + modal instead. isMobile (<768)
-	// keeps driving the content layout (tabs vs sections) as before.
 	const isNarrow = useMediaQuery('(max-width: 1023.98px)');
-	// Keep the store's isMobile in sync with the shared breakpoint (mirrors
-	// styles/mixins.scss screen(tablet)).
 	const isMobileViewport = useMediaQuery('(max-width: 767.98px)');
 	useEffect(() => {
 		setIsMobile(isMobileViewport);
@@ -231,23 +236,86 @@ export const Content: FC = () => {
 	}, []);
 
 	useEffect(() => {
-		// isPushNotificationSupported relies on `navigator` so that needs to be
-		// fired from this useEffect.
 		setSupportsBrowserNotifications(isPushNotificationSupported() && browserNotificationsEnabled);
 	}, [browserNotificationsEnabled]);
 
-	// Moderators keep an offline waiting chat; regular viewers only get chat
-	// while the stream is live.
-	// Note: the store's CurrentUser only carries the precomputed isModerator
-	// flag (derived from scopes in connected-client-info-handler); it has no
-	// scopes property, so the previous scopes check never matched.
+	// Desktop dock honors chatVisibleToggle; narrow/mobile screens separate
+	// tab access from the desktop toggle so hiding desktop chat and resizing
+	// down never locks viewers out of chat.
+	// Use server/config availability to show the chat tab immediately on live mobile
+	// while the WebSocket connects; inside ChatHost a spinner renders until user hydration completes.
 	const isModerator = !!currentUser?.isModerator;
-	const showChat = (isChatAvailable || isModerator) && !chatDisabled && isChatVisible;
-	const chatDocked = showChat && !isNarrow;
+	const chatEnabled = (isChatAvailable || isModerator || (isStreamLive && !!clientConfig)) && !chatDisabled;
+	const chatDocked = chatEnabled && chatVisibleToggle && !isNarrow;
 
-	// Expose the docked-chat state to layout chrome outside this component:
-	// the footer spans the full page width and its right-aligned links were
-	// hidden behind the fixed chat column without this.
+	const [mobileTab, setMobileTab] = useState<MobileTab>('chat');
+	// Derive the active tab instead of overwriting mobileTab in an effect:
+	// before WebSocket connects, chatEnabled is temporarily false, which used
+	// to lock the tab permanently on 'info'.
+	const effectiveMobileTab: MobileTab =
+		!chatEnabled && mobileTab === 'chat'
+			? 'info'
+			: !hasArchives && mobileTab === 'archives'
+				? chatEnabled
+					? 'chat'
+					: 'info'
+				: mobileTab;
+
+	// Sticky-mount ChatHost once requested so desktop <-> mobile resizing or
+	// switching mobile tabs never remounts ChatContainer or loses scroll state.
+	// Keep mobile live tabs active during GOODBYE_STATE (5 min post-stream) and
+	// for moderators while chat remains enabled.
+	const showMobileLiveTabs = isNarrow && (isStreamLive || (chatEnabled && (isChatAvailable || isModerator)));
+	const chatWanted =
+		chatEnabled && (isNarrow ? showMobileLiveTabs && effectiveMobileTab === 'chat' : chatVisibleToggle);
+	const [chatMounted, setChatMounted] = useState(false);
+	useEffect(() => {
+		if (!chatEnabled) {
+			setChatMounted(false);
+		} else if (chatWanted) {
+			setChatMounted(true);
+		}
+	}, [chatEnabled, chatWanted]);
+
+	const chatVisibleNow = isNarrow
+		? showMobileLiveTabs && effectiveMobileTab === 'chat' && chatEnabled
+		: chatDocked;
+
+	// Trigger a resize tick when returning to the chat tab so Virtuoso re-measures
+	// its scroll viewport cleanly after being hidden off-screen.
+	useEffect(() => {
+		if (chatVisibleNow) {
+			const id = requestAnimationFrame(() => {
+				window.dispatchEvent(new Event('resize'));
+			});
+			return () => cancelAnimationFrame(id);
+		}
+		return undefined;
+	}, [chatVisibleNow]);
+
+	const availableMobileTabs: MobileTab[] = [
+		...(chatEnabled ? (['chat'] as MobileTab[]) : []),
+		'info',
+		...(hasArchives ? (['archives'] as MobileTab[]) : []),
+	];
+
+	const handleMobileTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') {
+			return;
+		}
+		e.preventDefault();
+		const len = availableMobileTabs.length;
+		let nextIdx = idx;
+		if (e.key === 'ArrowRight') nextIdx = (idx + 1) % len;
+		else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + len) % len;
+		else if (e.key === 'Home') nextIdx = 0;
+		else if (e.key === 'End') nextIdx = len - 1;
+		const nextTab = availableMobileTabs[nextIdx];
+		setMobileTab(nextTab);
+		document.getElementById(`mobile-tab-${nextTab}`)?.focus();
+	};
+
+	// Expose docked-chat state so Footer avoids sitting under the fixed column.
 	useEffect(() => {
 		document.documentElement.setAttribute('data-chat-docked', chatDocked ? 'true' : 'false');
 		return () => {
@@ -263,16 +331,29 @@ export const Content: FC = () => {
 			setShowNotifyModal={setShowNotifyModal}
 			disableNotifyReminderPopup={disableNotifyReminderPopup}
 			externalActions={externalActions}
-			setExternalActionToDisplay={setExternalActionToDisplay}
 			setShowFollowModal={setShowFollowModal}
 			externalActionSelected={externalActionSelected}
 		/>
 	);
 
+	// Placed in-flow inside Statusbar so it is never obscured by the sticky
+	// mobile video player or overlaid onto the video frame.
+	const lowLatencySwitch = webRTCAvailable ? (
+		<button
+			type="button"
+			className={classnames(primStyles.nativeBtn, lowLatencyMode && primStyles.nativeBtnPrimary)}
+			style={{ minHeight: 28, padding: '3px 10px', fontSize: '0.8rem' }}
+			onClick={() => setLowLatencyMode(v => !v)}
+		>
+			{lowLatencyMode ? t('video.lowLatencyToggle.disable') : t('video.lowLatencyToggle.enable')}
+		</button>
+	) : null;
+
 	return (
 		<>
-			{chatDocked && <Sidebar />}
 			<main
+				id="skip-to-content"
+				tabIndex={-1}
 				className={classnames(styles.contentShell, chatDocked && styles.withChat)}
 			>
 				<div className={styles.contentColumn}>
@@ -280,15 +361,13 @@ export const Content: FC = () => {
 						<div className={styles.playerPlaceholder} />
 					)}
 					{online && !playbackBlocked && (
-						<section className={styles.playerContainer}>
+						<section id="skip-to-player" tabIndex={-1} className={styles.playerContainer}>
 							{lowLatencyMode && webRTCAvailable ? (
 								<WebRTCPlayer
 									serverUrl=""
 									online={online}
 									className={styles.topSectionElement}
 									onConnectionStateChange={state => {
-										// Fall back to HLS if WebRTC cannot connect on this
-										// network (e.g. no working ICE path).
 										if (state === 'failed') {
 											setLowLatencyMode(false);
 										}
@@ -296,42 +375,19 @@ export const Content: FC = () => {
 								/>
 							) : (
 								<OwncastPlayer
-									// When delivery is delegated to an external managed service
-									// (AWS IVS / IVS-compatible), play its HLS URL directly;
-									// otherwise the self-hosted playlist. In external mode the
-									// status reports webrtcEnabled=false, so the WebRTC branch and
-									// its toggle are already skipped.
 									source={serverStatus.externalStreamUrl || '/hls/stream.m3u8'}
 									online={online}
 									title={streamTitle || name}
 									className={styles.topSectionElement}
 									protocol={serverStatus.protocol}
-									// Live DVR ("catch-up"): when available the player's seek bar
-									// rewinds to the stream start via /hls/dvr/ and returns to the
-									// low-latency edge. Not offered in external-source mode.
 									dvrAvailable={dvrAvailable && !serverStatus.externalStreamUrl}
 									streamStartTime={lastConnectTime}
 								/>
 							)}
-							{/* Overlaid on the top-right of the video so the mode switch is
-							    always visible with the player, not buried below it. */}
-							{webRTCAvailable && (
-								<div className={styles.lowLatencyToggle}>
-									<Button
-										size="small"
-										type={lowLatencyMode ? 'primary' : 'default'}
-										onClick={() => setLowLatencyMode(v => !v)}
-									>
-										{lowLatencyMode
-											? t('video.lowLatencyToggle.disable')
-											: t('video.lowLatencyToggle.enable')}
-									</Button>
-								</div>
-							)}
 						</section>
 					)}
 					{!online && !appState.appLoading && (
-						<section id="offline-message">
+						<section id="offline-message" tabIndex={-1}>
 							<OfflineBanner
 								showsHeader={false}
 								streamName={name}
@@ -341,108 +397,193 @@ export const Content: FC = () => {
 								twitterProfileUrl={twitterProfileUrl}
 								offlineMediaUrl={offlineMediaUrl}
 								offlineMediaType={offlineMediaType}
+								offlineMediaWidth={offlineMediaWidth}
+								offlineMediaHeight={offlineMediaHeight}
+								scheduleText={streamSchedule}
 								lastLive={lastDisconnectTime}
+								hideInlineActions
 								onNotifyClick={() => setShowNotifyModal(true)}
 								onFollowClick={() => setShowFollowModal(true)}
-								className={classnames([styles.topSectionElement, styles.offlineBanner])}
+								className={styles.offlineBanner}
 							/>
-							{streamSchedule && (
-								<div className={styles.schedule}>
-									<span className={styles.scheduleLabel}>{t('schedule.next')}</span>
-									<span className={styles.scheduleText}>{streamSchedule}</span>
-								</div>
-							)}
 						</section>
 					)}
 					{isStreamLive && (
-						<Statusbar
-							online={online}
-							lastConnectTime={lastConnectTime}
-							lastDisconnectTime={lastDisconnectTime}
-							viewerCount={viewerCount}
-							className={classnames(styles.topSectionElement, styles.statusBar)}
-						/>
+						<div className={styles.liveMetaBlock}>
+							{isNarrow && streamTitle && <h1 className={styles.mobileStreamTitle}>{streamTitle}</h1>}
+							<Statusbar
+								online={online}
+								lastConnectTime={lastConnectTime}
+								lastDisconnectTime={lastDisconnectTime}
+								viewerCount={viewerCount}
+								actions={lowLatencySwitch}
+								className={styles.statusBar}
+							/>
+						</div>
 					)}
-					{/* Desktop: identity row (name, summary, tags, social links) with the
-					    action buttons inline; mobile keeps the header inside its About tab
-					    and the actions as their own strip. */}
-					{!isMobile && (
-						<ContentHeader
-							name={name}
-							summary={summary}
-							tags={tags}
-							links={socialHandles}
-							logo="/logo"
-							actions={actionButtons}
-						/>
+
+					{showMobileLiveTabs && (
+						<div className={styles.mobileLiveTabs} role="tablist" aria-label={name}>
+							{availableMobileTabs.map((tabKey, idx) => {
+								const selected = effectiveMobileTab === tabKey;
+								const label =
+									tabKey === 'chat'
+										? t('ui.tabs.chat')
+										: tabKey === 'info'
+											? t('ui.tabs.about')
+											: t('ui.tabs.archives');
+								return (
+									<button
+										key={tabKey}
+										id={`mobile-tab-${tabKey}`}
+										type="button"
+										role="tab"
+										tabIndex={selected ? 0 : -1}
+										aria-selected={selected}
+										aria-controls={`mobile-panel-${tabKey}`}
+										className={classnames(styles.mobileTabBtn, selected && styles.mobileTabActive)}
+										onClick={() => setMobileTab(tabKey)}
+										onKeyDown={e => handleMobileTabKeyDown(e, idx)}
+									>
+										{label}
+									</button>
+								);
+							})}
+						</div>
 					)}
-					<ArchivesRow />
-					{isMobile ? (
-						<>
-							{actionButtons}
-							<MobileContent
+
+					{/* Info / About panel */}
+					<div
+						id="mobile-panel-info"
+						role={showMobileLiveTabs ? 'tabpanel' : undefined}
+						aria-labelledby={showMobileLiveTabs ? 'mobile-tab-info' : undefined}
+						className={classnames(
+							styles.infoPanel,
+							showMobileLiveTabs && effectiveMobileTab !== 'info' && styles.panelHidden,
+						)}
+					>
+						{!isMobile && (
+							<ContentHeader
 								name={name}
 								summary={summary}
 								tags={tags}
-								socialHandles={socialHandles}
+								links={socialHandles}
+								logo="/logo"
+								actions={actionButtons}
+							/>
+						)}
+						{!showMobileLiveTabs &&
+							(hasArchives || (clientConfig.navigation?.hasPublicArchives === true && archivesLoading)) && (
+								<ArchivesRow
+									archives={archives}
+									loading={archivesLoading}
+									reserveSpace={clientConfig.navigation?.hasPublicArchives === true}
+								/>
+							)}
+						{isMobile ? (
+							<>
+								{actionButtons}
+								<MobileContent
+									name={name}
+									summary={summary}
+									tags={tags}
+									socialHandles={socialHandles}
+									extraPageContent={extraPageContent}
+									setShowFollowModal={setShowFollowModal}
+									supportFediverseFeatures={supportFediverseFeatures}
+								/>
+							</>
+						) : (
+							<DesktopContent
+								name={name}
 								extraPageContent={extraPageContent}
 								setShowFollowModal={setShowFollowModal}
 								supportFediverseFeatures={supportFediverseFeatures}
 							/>
-						</>
-					) : (
-						<DesktopContent
-							name={name}
-							extraPageContent={extraPageContent}
-							setShowFollowModal={setShowFollowModal}
-							supportFediverseFeatures={supportFediverseFeatures}
-						/>
+						)}
+					</div>
+
+					{/* Archives tab panel (mobile live only) */}
+					{showMobileLiveTabs && hasArchives && (
+						<div
+							id="mobile-panel-archives"
+							role="tabpanel"
+							aria-labelledby="mobile-tab-archives"
+							className={classnames(
+								styles.archivesPanel,
+								effectiveMobileTab !== 'archives' && styles.panelHidden,
+							)}
+						>
+							<ArchivesRow archives={archives} loading={archivesLoading} />
+						</div>
+					)}
+
+					{/* Single-mount ChatHost: docked column on desktop, inline tab panel on narrow live view */}
+					{chatEnabled && (
+						<section
+							id="mobile-panel-chat"
+							role={isNarrow && showMobileLiveTabs ? 'tabpanel' : undefined}
+							aria-labelledby={isNarrow && showMobileLiveTabs ? 'mobile-tab-chat' : undefined}
+							aria-label={isNarrow && showMobileLiveTabs ? undefined : t('chat.title')}
+							inert={!chatVisibleNow}
+							className={classnames(
+								styles.chatRegion,
+								!isNarrow && chatDocked && styles.chatRegionDocked,
+								!isNarrow && !chatDocked && styles.chatRegionHiddenDesktop,
+								isNarrow &&
+									showMobileLiveTabs &&
+									effectiveMobileTab === 'chat' &&
+									styles.chatRegionMobileOpen,
+								isNarrow &&
+									(!showMobileLiveTabs || effectiveMobileTab !== 'chat') &&
+									styles.chatRegionHiddenMobile,
+							)}
+						>
+							{chatMounted && (
+								<LazyAntdBoundary fallback={<div className={styles.chatSkeleton}><NativeSkeleton rows={6} /></div>}>
+									<ChatHost />
+								</LazyAntdBoundary>
+							)}
+						</section>
 					)}
 				</div>
 			</main>
 
-			<Modal
-				title={t('ui.modals.browserNotifications')}
-				open={showNotifyModal}
-				afterClose={() => disableNotifyReminderPopup()}
-				handleCancel={() => disableNotifyReminderPopup()}
-			>
-				<BrowserNotifyModal />
-			</Modal>
+			{showNotifyModal && (
+				<LazyAntdBoundary>
+					<Modal
+						title={t('ui.modals.browserNotifications')}
+						open={showNotifyModal}
+						afterClose={() => disableNotifyReminderPopup()}
+						handleCancel={() => disableNotifyReminderPopup()}
+					>
+						<BrowserNotifyModal />
+					</Modal>
+				</LazyAntdBoundary>
+			)}
 			{externalActionToDisplay && (
-				<ExternalModal
-					externalActionToDisplay={externalActionToDisplay}
-					setExternalActionToDisplay={setExternalActionToDisplay}
-				/>
+				<LazyAntdBoundary>
+					<ExternalModal
+						externalActionToDisplay={externalActionToDisplay}
+						setExternalActionToDisplay={setExternalActionToDisplay}
+					/>
+				</LazyAntdBoundary>
 			)}
-			<Modal
-				title={t('ui.modals.followName', { name })}
-				open={showFollowModal}
-				handleCancel={() => setShowFollowModal(false)}
-				width="550px"
-			>
-				<FollowModal
-					account={fediverseAccount}
-					name={name}
-					handleClose={() => setShowFollowModal(false)}
-				/>
-			</Modal>
-			{isNarrow && showChatModal && isChatVisible && (
-				<ChatModal
-					messages={messages}
-					currentUser={currentUser}
-					handleClose={() => setShowChatModal(false)}
-				/>
-			)}
-			{isNarrow && isChatAvailable && (
-				<Button
-					id="mobile-chat-button"
-					type="primary"
-					onClick={() => setShowChatModal(true)}
-					className={styles.floatingMobileChatModalButton}
-				>
-					{t('chat.openChat')} <MessageFilled />
-				</Button>
+			{showFollowModal && (
+				<LazyAntdBoundary>
+					<Modal
+						title={t('ui.modals.followName', { name })}
+						open={showFollowModal}
+						handleCancel={() => setShowFollowModal(false)}
+						width="550px"
+					>
+						<FollowModal
+							account={fediverseAccount}
+							name={name}
+							handleClose={() => setShowFollowModal(false)}
+						/>
+					</Modal>
+				</LazyAntdBoundary>
 			)}
 		</>
 	);

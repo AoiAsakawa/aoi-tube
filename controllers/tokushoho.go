@@ -4,10 +4,17 @@ import (
 	"net/http"
 
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/utils"
 )
 
-// GetTokushohoPublic returns the tokushoho information for public display.
-// Only returns data if tokushoho is enabled.
+type publicTokushohoResponse struct {
+	Enabled     bool   `json:"enabled"`
+	Title       string `json:"title,omitempty"`
+	HTMLContent string `json:"htmlContent"`
+}
+
+// GetTokushohoPublic returns the tokushoho information for public display
+// with server-sanitized HTML. Raw markdown stays on admin endpoints only.
 func GetTokushohoPublic(w http.ResponseWriter, r *http.Request) {
 	if r.Method != GET {
 		WriteSimpleResponse(w, false, r.Method+" not supported")
@@ -15,8 +22,13 @@ func GetTokushohoPublic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	info := data.GetTokushohoInfo()
+	resp := publicTokushohoResponse{
+		Enabled: info.Enabled,
+		Title:   info.Title,
+	}
+	if info.Enabled {
+		resp.HTMLContent = utils.RenderSanitizedDocMarkdown(info.MarkdownContent)
+	}
 
-	// Always return the info (with enabled flag)
-	// Frontend will check the enabled flag
-	WriteResponse(w, info)
+	WriteResponse(w, resp)
 }

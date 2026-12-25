@@ -7,7 +7,9 @@ package data
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 
 	"github.com/aoiasakawa/aoitube/utils"
 	log "github.com/sirupsen/logrus"
@@ -55,20 +57,41 @@ func SetupPersistence(file string) error {
 			}
 		}
 
-		onDiskDb, err := sql.Open("sqlite3", fmt.Sprintf("file:%s?_cache_size=10000&cache=shared&_journal_mode=WAL", file))
+		// Build a properly URI-escaped DSN without deprecated cache=shared so
+		// every connection inherits WAL, NORMAL sync, busy timeout, and an 8 MiB
+		// page cache budget.
+		absPath, absErr := filepath.Abs(file)
+		if absErr != nil {
+			absPath = file
+		}
+		fileURI := url.URL{Scheme: "file", Path: filepath.ToSlash(absPath)}
+		dsn := fileURI.String() + "?_journal_mode=WAL&_synchronous=NORMAL&_busy_timeout=5000&_cache_size=-8192"
+
+		onDiskDb, err := sql.Open("sqlite3", dsn)
 		if err != nil {
 			return err
 		}
 		db = onDiskDb
 		db.SetMaxOpenConns(1)
+		db.SetMaxIdleConns(1)
+		db.SetConnMaxLifetime(0)
+
+		if err := db.Ping(); err != nil {
+			_ = db.Close()
+			return fmt.Errorf("ping sqlite database: %w", err)
+		}
 	}
 	_db = db
 
-	// Some SQLite optimizations
-	_, _ = db.Exec("pragma journal_mode = WAL")
-	_, _ = db.Exec("pragma synchronous = normal")
-	_, _ = db.Exec("pragma temp_store = memory")
-	_, _ = db.Exec("pragma wal_checkpoint(full)")
+	// Enforce SQLite runtime pragmas and log errors rather than ignoring them.
+	if _, err := db.Exec("pragma temp_store = memory"); err != nil {
+		log.Warnln("sqlite: failed to set temp_store=memory:", err)
+	}
+	if file != ":memory:" {
+		if _, err := db.Exec("pragma wal_checkpoint(PASSIVE)"); err != nil {
+			log.Warnln("sqlite: boot passive wal_checkpoint failed:", err)
+		}
+	}
 
 	createWebhooksTable()
 	createUsersTable(db)

@@ -26,7 +26,10 @@
 			"language": "언어",
 			"toggleTheme": "테마 전환",
 			"login": "로그인",
-			"home": "홈"
+			"home": "홈",
+			"themeSystem": "시스템 설정",
+			"themeDark": "다크",
+			"themeLight": "라이트"
 		},
 		"noscript": {
 			"poweredByPrefix": "이 사이트는",
@@ -84,11 +87,17 @@
 		},
 		"tabs": {
 			"about": "소개",
-			"followers": "팔로워"
+			"followers": "팔로워",
+			"chat": "채팅",
+			"archives": "지난 방송"
 		},
 		"modals": {
 			"browserNotifications": "브라우저 알림",
 			"followName": "{{name}} 팔로우"
+		},
+		"actions": {
+			"followStream": "이 방송 팔로우",
+			"notifyWhenLive": "방송 시작 알림"
 		}
 	},
 	"video": {
@@ -128,7 +137,9 @@
 			"quality": "화질",
 			"playbackSpeed": "재생 속도",
 			"normalSpeed": "보통",
-			"fullscreen": "전체 화면"
+			"fullscreen": "전체 화면",
+			"seek": "재생 위치",
+			"closeMenu": "닫기"
 		}
 	},
 	"chat": {
@@ -1722,7 +1733,9 @@
 				"themeToggle": "테마 전환",
 				"language": "언어",
 				"aboutAoiTube": "AoiTube 정보 (v{{version}})",
-				"viewSite": "사이트 보기"
+				"viewSite": "사이트 보기",
+				"openMenu": "메뉴 열기",
+				"closeMenu": "메뉴 닫기"
 			},
 			"offline": {
 				"broadcastSoftware": "방송 소프트웨어 사용하기",

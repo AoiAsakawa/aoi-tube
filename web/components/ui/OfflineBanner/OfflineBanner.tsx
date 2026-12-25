@@ -1,17 +1,10 @@
-import { Divider } from 'antd';
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDistanceToNow } from 'date-fns';
 import { getDateFnsLocale } from '../../../utils/dateFnsLocale';
-import dynamic from '@components/compat/dynamic';
 import classNames from 'classnames';
 import styles from './OfflineBanner.module.scss';
-
-// Lazy loaded components
-
-const ClockCircleOutlined = dynamic(() => import('@ant-design/icons/ClockCircleOutlined'), {
-	ssr: false,
-});
+import { ClockIcon } from '../viewer-primitives/ViewerIcons';
 
 export type OfflineBannerProps = {
 	streamName: string;
@@ -22,7 +15,13 @@ export type OfflineBannerProps = {
 	twitterProfileUrl?: string;
 	offlineMediaUrl?: string;
 	offlineMediaType?: string;
+	offlineMediaWidth?: number;
+	offlineMediaHeight?: number;
+	scheduleText?: string;
 	showsHeader?: boolean;
+	// On the home page, ContentHeader immediately below renders Notify/Follow
+	// buttons; hiding the inline buttons here avoids duplicate CTAs.
+	hideInlineActions?: boolean;
 	onNotifyClick?: () => void;
 	onFollowClick?: () => void;
 	className?: string;
@@ -37,174 +36,109 @@ export const OfflineBanner: FC<OfflineBannerProps> = ({
 	twitterProfileUrl,
 	offlineMediaUrl,
 	offlineMediaType,
+	offlineMediaWidth,
+	offlineMediaHeight,
+	scheduleText,
 	showsHeader = true,
+	hideInlineActions = false,
 	onNotifyClick,
 	onFollowClick,
 	className,
 }) => {
 	const { t, i18n } = useTranslation();
 
-	let text;
-	if (customText) {
-		text = customText;
-	} else if (!customText && notificationsEnabled && fediverseAccount && twitterProfileUrl) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onNotifyClick}>
-					{t('ui.offlineBanner.getNotified')}
-				</span>
-				{t('ui.offlineBanner.notifySuffix', { streamName })}
-				{t('ui.offlineBanner.orFollowFediverse')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onFollowClick}>
-					{t('ui.offlineBanner.followFediverseAccount', { fediverseAccount })}
-				</span>
-				{t('ui.offlineBanner.followSuffix')}
-				{t('ui.offlineBanner.alsoFollowTwitterPrefix')}{' '}
-				<a
-					className={styles.actionLink}
-					href={twitterProfileUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{t('ui.offlineBanner.follow')}
-				</a>
-				{t('ui.offlineBanner.alsoFollowTwitterSuffix')}
-			</span>
-		);
-	} else if (!customText && notificationsEnabled && fediverseAccount) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onNotifyClick}>
-					{t('ui.offlineBanner.getNotified')}
-				</span>
-				{t('ui.offlineBanner.notifySuffix', { streamName })}
-				{t('ui.offlineBanner.orFollowFediverse')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onFollowClick}>
-					{t('ui.offlineBanner.followFediverseAccount', { fediverseAccount })}
-				</span>
-				{t('ui.offlineBanner.followSuffix')}
-			</span>
-		);
-	} else if (!customText && notificationsEnabled && twitterProfileUrl) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onNotifyClick}>
-					{t('ui.offlineBanner.getNotified')}
-				</span>
-				{t('ui.offlineBanner.notifySuffix', { streamName })}
-				{t('ui.offlineBanner.orFollowTwitter')}{' '}
-				<a
-					className={styles.actionLink}
-					href={twitterProfileUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{t('ui.offlineBanner.follow')}
-				</a>
-				{t('ui.offlineBanner.followSuffix')}
-			</span>
-		);
-	} else if (!customText && notificationsEnabled) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onNotifyClick}>
-					{t('ui.offlineBanner.getNotified')}
-				</span>
-				{t('ui.offlineBanner.notifySuffix', { streamName })}
-			</span>
-		);
-	} else if (!customText && fediverseAccount && twitterProfileUrl) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onFollowClick}>
-					{t('ui.offlineBanner.followFediverseAccount', { fediverseAccount })}
-				</span>
-				{t('ui.offlineBanner.checkBackSuffix', { streamName })}
-				{t('ui.offlineBanner.alsoFollowTwitterPrefix')}{' '}
-				<a
-					className={styles.actionLink}
-					href={twitterProfileUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{t('ui.offlineBanner.follow')}
-				</a>
-				{t('ui.offlineBanner.alsoFollowTwitterSuffix')}
-			</span>
-		);
-	} else if (!customText && fediverseAccount) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}{' '}
-				<span role="link" tabIndex={0} className={styles.actionLink} onClick={onFollowClick}>
-					{t('ui.offlineBanner.followFediverseAccount', { fediverseAccount })}
-				</span>
-				{t('ui.offlineBanner.checkBackSuffix', { streamName })}
-			</span>
-		);
-	} else if (!customText && twitterProfileUrl) {
-		text = (
-			<span>
-				{t('ui.offlineBanner.offline')}
-				{t('ui.offlineBanner.onTwitterPrefix')}{' '}
-				<a
-					className={styles.actionLink}
-					href={twitterProfileUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{t('ui.offlineBanner.follow')}
-				</a>
-				{t('ui.offlineBanner.checkBackNoNameSuffix')}
-			</span>
-		);
-	} else {
-		text = t('ui.offlineBanner.offlineCheckBackLater');
-	}
+	const hasActions =
+		!hideInlineActions && (notificationsEnabled || !!fediverseAccount || !!twitterProfileUrl);
+
+	const imgW = offlineMediaWidth && offlineMediaWidth > 0 ? offlineMediaWidth : 1280;
+	const imgH = offlineMediaHeight && offlineMediaHeight > 0 ? offlineMediaHeight : 720;
 
 	return (
-		<div id="offline-banner" className={classNames(styles.outerContainer, className)}>
-			<div className={styles.innerContainer}>
-				{offlineMediaUrl && (
-					<div className={styles.mediaContainer}>
-						{offlineMediaType === 'video' ? (
-							<video
-								className={styles.offlineVideo}
-								src={offlineMediaUrl}
-								autoPlay
-								loop
-								muted
-								playsInline
-								controls={false}
-							/>
-						) : (
-							<img className={styles.offlineImage} src={offlineMediaUrl} alt="offline media" />
-						)}
-					</div>
-				)}
-				{showsHeader && (
-					<>
-						<div className={styles.header}>{streamName}</div>
-						<Divider className={styles.separator} />
-					</>
-				)}
+		<div id="offline-banner" className={classNames(styles.banner, className)}>
+			{offlineMediaUrl && (
+				<div
+					className={styles.mediaContainer}
+					style={{ aspectRatio: `${imgW} / ${imgH}` }}
+				>
+					{offlineMediaType === 'video' ? (
+						<video
+							className={styles.offlineVideo}
+							src={offlineMediaUrl}
+							width={imgW}
+							height={imgH}
+							autoPlay
+							loop
+							muted
+							playsInline
+							controls={false}
+						/>
+					) : (
+						<img
+							className={styles.offlineImage}
+							src={offlineMediaUrl}
+							alt={streamName}
+							width={imgW}
+							height={imgH}
+							fetchPriority="high"
+							decoding="sync"
+							loading="eager"
+						/>
+					)}
+				</div>
+			)}
+
+			<div className={styles.body}>
+				<div className={styles.statusRow}>
+					<span className={styles.offlinePill}>{t('ui.statusbar.offline')}</span>
+					{lastLive && (
+						<span className={styles.lastLiveDate}>
+							<ClockIcon size={14} className={styles.clockIcon} />
+							{t('ui.offlineBanner.lastLive', {
+								time: formatDistanceToNow(new Date(lastLive), {
+									locale: getDateFnsLocale(i18n.language),
+								}),
+							})}
+						</span>
+					)}
+				</div>
+
+				{showsHeader && <div className={styles.header}>{streamName}</div>}
+
 				{customText ? (
-					<div className={styles.bodyText} dangerouslySetInnerHTML={{ __html: text }} />
+					<div className={styles.bodyText} dangerouslySetInnerHTML={{ __html: customText }} />
 				) : (
-					<div className={styles.bodyText}>{text}</div>
+					<p className={styles.bodyText}>{t('ui.offlineBanner.offlineCheckBackLater')}</p>
 				)}
 
-				{lastLive && (
-					<div className={styles.lastLiveDate}>
-						<ClockCircleOutlined className={styles.clockIcon} />
-						{t('ui.offlineBanner.lastLive', {
-							time: formatDistanceToNow(new Date(lastLive), { locale: getDateFnsLocale(i18n.language) }),
-						})}
+				{scheduleText && (
+					<div className={styles.schedule}>
+						<span className={styles.scheduleLabel}>{t('schedule.next')}</span>
+						<span className={styles.scheduleText}>{scheduleText}</span>
+					</div>
+				)}
+
+				{hasActions && (
+					<div className={styles.actionRow}>
+						{notificationsEnabled && onNotifyClick && (
+							<button type="button" className={styles.primaryAction} onClick={onNotifyClick}>
+								{t('ui.actions.notifyWhenLive')}
+							</button>
+						)}
+						{fediverseAccount && onFollowClick && (
+							<button type="button" className={styles.secondaryAction} onClick={onFollowClick}>
+								{t('ui.offlineBanner.followFediverseAccount', { fediverseAccount })}
+							</button>
+						)}
+						{twitterProfileUrl && (
+							<a
+								className={styles.secondaryAction}
+								href={twitterProfileUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{t('ui.offlineBanner.follow')}
+							</a>
+						)}
 					</div>
 				)}
 			</div>

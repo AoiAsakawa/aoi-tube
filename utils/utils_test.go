@@ -39,6 +39,7 @@ func TestGetCacheDurationSecondsForPath(t *testing.T) {
 		{"assets/admin-Dm_bb3V8.js", 30 * day},
 		// Scripts with a fixed name change in place on a deploy.
 		{"/asset-recovery.js", 60 * 60},
+		{"/theme-init.js", 60 * 60},
 		{"/serviceWorker.js", 60 * 60},
 		{"/assets/../asset-recovery.js", 60 * 60},
 		{"/admin/assets/settings.js", 60 * 60},

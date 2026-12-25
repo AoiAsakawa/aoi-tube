@@ -1,14 +1,7 @@
-import { Popover } from 'antd';
 import React, { useState, useEffect, FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import dynamic from '@components/compat/dynamic';
 import styles from './NotifyReminderPopup.module.scss';
-
-// Lazy loaded components
-
-const CloseOutlined = dynamic(() => import('@ant-design/icons/CloseOutlined'), {
-	ssr: false,
-});
+import { CloseIcon } from '../viewer-primitives/ViewerIcons';
 
 export type NotifyReminderPopupProps = {
 	open: boolean;
@@ -25,63 +18,76 @@ export const NotifyReminderPopup: FC<NotifyReminderPopupProps> = ({
 }) => {
 	const { t } = useTranslation();
 	const [openPopup, setOpenPopup] = useState(open);
-	const [mounted, setMounted] = useState(false);
 
 	useEffect(() => {
 		setOpenPopup(open);
 	}, [open]);
 
-	useEffect(() => {
-		setMounted(true);
-	}, []);
-
-	const title = <div className={styles.title}>{t('ui.notifyReminder.title')}</div>;
-	const popupStyle = {
-		borderRadius: '5px',
-		cursor: 'pointer',
-		paddingTop: '10px',
-		paddingRight: '10px',
-		fontSize: '14px',
-	};
-
-	const popupClicked = e => {
+	const popupClicked = (e: React.MouseEvent | React.KeyboardEvent) => {
 		e.stopPropagation();
 		notificationClicked();
 	};
 
-	const popupClosed = e => {
+	const popupClosed = (e: React.MouseEvent) => {
 		e.stopPropagation();
 		setOpenPopup(false);
 		notificationClosed();
 	};
 
-	const content = (
-		<div onClick={popupClicked} onKeyDown={popupClicked} role="menuitem" tabIndex={0}>
-			<button type="button" className={styles.closebutton} onClick={popupClosed}>
-				<CloseOutlined />
-			</button>
-			<div className={styles.contentbutton}>
-				{t('ui.notifyReminder.line1')}
-				<br />
-				{t('ui.notifyReminder.line2')}
-			</div>
-		</div>
-	);
-
 	return (
-		mounted && (
-			<Popover
-				placement="topRight"
-				defaultOpen={openPopup}
-				open={openPopup}
-				destroyTooltipOnHide
-				title={title}
-				content={content}
-				overlayInnerStyle={popupStyle}
-				color="var(--theme-color-components-primary-button-background)"
-			>
-				{children}
-			</Popover>
-		)
+		<div style={{ position: 'relative', display: 'inline-flex' }}>
+			{children}
+			{openPopup && (
+				<div
+					role="dialog"
+					aria-label={t('ui.notifyReminder.title')}
+					style={{
+						position: 'absolute',
+						right: 0,
+						bottom: 'calc(100% + 10px)',
+						minWidth: 230,
+						padding: '10px 28px 10px 12px',
+						borderRadius: 8,
+						background: 'var(--theme-color-components-primary-button-background, #6544e9)',
+						color: '#ffffff',
+						fontSize: 13,
+						lineHeight: 1.4,
+						boxShadow: '0 10px 28px rgba(0,0,0,0.35)',
+						zIndex: 900,
+						cursor: 'pointer',
+					}}
+					onClick={popupClicked}
+					onKeyDown={e => {
+						if (e.key === 'Enter' || e.key === ' ') popupClicked(e);
+					}}
+					tabIndex={0}
+				>
+					<div className={styles.title}>{t('ui.notifyReminder.title')}</div>
+					<button
+						type="button"
+						className={styles.closebutton}
+						aria-label="閉じる"
+						onClick={popupClosed}
+						style={{
+							position: 'absolute',
+							top: 6,
+							right: 6,
+							background: 'transparent',
+							border: 'none',
+							color: '#fff',
+							cursor: 'pointer',
+							padding: 4,
+						}}
+					>
+						<CloseIcon size={12} />
+					</button>
+					<div className={styles.contentbutton}>
+						{t('ui.notifyReminder.line1')}
+						<br />
+						{t('ui.notifyReminder.line2')}
+					</div>
+				</div>
+			)}
+		</div>
 	);
 };

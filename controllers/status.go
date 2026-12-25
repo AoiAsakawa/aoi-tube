@@ -8,28 +8,60 @@ import (
 	"github.com/aoiasakawa/aoitube/core"
 	"github.com/aoiasakawa/aoitube/core/data"
 	"github.com/aoiasakawa/aoitube/core/recording"
-	"github.com/aoiasakawa/aoitube/router/middleware"
 	"github.com/aoiasakawa/aoitube/utils"
 )
 
 // GetStatus gets the status of the server.
 func GetStatus(w http.ResponseWriter, r *http.Request) {
-	response := getStatusResponse()
-
-	// While silent (test) stream mode is on, everyone except admins and
-	// moderators sees the server as offline.
-	if !canViewSilentStream(r) {
-		response.Online = false
-		response.ViewerCount = 0
-		response.LastConnectTime = nil
-	}
+	response := getStatusForRequest(r)
 
 	w.Header().Set("Content-Type", "application/json")
-	middleware.DisableCache(w)
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Pragma", "no-cache")
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		InternalErrorHandler(w, err)
 	}
+}
+
+// buildPublicOfflineStatus constructs an allowlist-only offline status payload
+// so silent (test) broadcasts never leak online state, viewer count, stream
+// title, silentMode, DVR availability, or connect timestamps.
+func buildPublicOfflineStatus(base webStatusResponse) webStatusResponse {
+	return webStatusResponse{
+		Online:             false,
+		ServerTime:         base.ServerTime,
+		LastDisconnectTime: base.LastDisconnectTime,
+		VersionNumber:      base.VersionNumber,
+		Protocol: ProtocolInfo{
+			ActiveProtocol:  base.Protocol.ActiveProtocol,
+			ExpectedLatency: base.Protocol.ExpectedLatency,
+			HLSEnabled:      base.Protocol.HLSEnabled,
+			LLHLSEnabled:    base.Protocol.LLHLSEnabled,
+			WebRTCEnabled:   base.Protocol.WebRTCEnabled,
+		},
+	}
+}
+
+// getPublicStatusResponse returns a status snapshot safe to embed in anonymous
+// server-rendered HTML regardless of who requested the page.
+func getPublicStatusResponse() webStatusResponse {
+	response := getStatusResponse()
+	if data.GetSilentStreamMode() {
+		return buildPublicOfflineStatus(response)
+	}
+	return response
+}
+
+// getStatusForRequest returns the viewer-authorized status snapshot. While
+// silent (test) stream mode is on, everyone except admins and moderators gets
+// an allowlist-only offline response.
+func getStatusForRequest(r *http.Request) webStatusResponse {
+	response := getStatusResponse()
+	if !canViewSilentStream(r) {
+		return buildPublicOfflineStatus(response)
+	}
+	return response
 }
 
 func getStatusResponse() webStatusResponse {

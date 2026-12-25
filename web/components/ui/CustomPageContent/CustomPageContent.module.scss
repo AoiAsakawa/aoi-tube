@@ -1,33 +1,41 @@
-@use '../../../styles/mixins.scss' as mixins;
+.wrap {
+	box-sizing: border-box;
+	width: 100%;
+	overflow-x: auto;
+}
 
 .customPageContent {
-	font-size: 1rem;
-	font-weight: 300;
-	line-height: 1.6em;
-	color: rgba(255, 255, 255, 0.9);
+	font-size: 0.98rem;
+	font-weight: 400;
+	line-height: 1.75;
+	color: var(--color-panel-text);
+	max-width: 72ch;
 
 	hr {
-		margin: 1.35em 0;
+		margin: 1.5em 0;
 		border: 0;
-		border-top: solid 1px var(--theme-color-palette-6);
+		border-top: 1px solid var(--color-panel-border-soft);
 	}
 
 	div.summary {
 		font-size: 0.9rem;
 	}
 
-	p {
-		margin: 0.5rem 0;
+	blockquote > :last-child {
+		margin-bottom: 0;
 	}
-	a:hover {
-		color: var(--color-owncast-palette-7);
+
+	table {
+		width: auto;
+		min-width: min(100%, 360px);
+		max-width: 100%;
+		table-layout: auto;
+		overflow-x: auto;
 	}
 }
 
-// Light theme: dark body text; this content renders inside the light page
-// containers (bottomPageContentContainer), never the dark video area.
 :global(:root[data-theme='light']) {
 	.customPageContent {
-		color: #2d3748;
+		color: var(--color-panel-text);
 	}
 }

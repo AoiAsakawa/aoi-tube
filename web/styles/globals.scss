@@ -28,17 +28,17 @@
 	--content-padding: 0.95rem;
 	--module-spacing: 12px; // margin size between lines of stuff, if needed
 	--header-height: 60px; // needed for making main content scrollable;
-	--content-height: calc(100vh - var(--header-height));
+	--content-height: calc(100dvh - var(--header-height));
 	--replacement-bar-height: 46px; // needed for making main content scrollable on mobile;
 
 	// chat modules
-	--chat-message-text-size: 0.825rem;
+	--chat-message-text-size: 0.85rem;
 	--chat-notification-icon-padding: 6px;
-	--chat-message-padding: 10px;
-	--chat-text-highlight-border-radius: 3px;
-	--chat-col-width: 320px;
+	--chat-message-padding: 8px;
+	--chat-text-highlight-border-radius: 4px;
+	--chat-col-width: 340px;
 
-	--player-container-height: 80vh;
+	--player-container-height: 78vh;
 	--status-bar-height: 2.5rem;
 	--footer-padding-x: 1.5rem;
 
@@ -53,49 +53,42 @@
 	--radius-lg: 16px; // hero panels, player container, page panels
 	--radius-pill: 999px; // pill buttons, status pills
 
-	// Rich design colors
-	--gradient-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-	--gradient-dark: linear-gradient(180deg, #0f1118 0%, #141824 100%);
-	--gradient-live: linear-gradient(90deg, #f43f5e 0%, #e11d48 100%);
-	// Layered, soft elevation ladder (small ambient + wide diffuse).
-	--shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 20px rgba(0, 0, 0, 0.18);
-	--shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.22), 0 14px 36px rgba(0, 0, 0, 0.28);
-	--shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.28), 0 16px 48px rgba(0, 0, 0, 0.42); // modals / floating chrome
-	--transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+	// Neutral broadcast-console palette (Astra 6.3 + Opus 5.6).
+	// Primary brand purple is reserved for filled actions, selection and focus;
+	// links use a high-contrast lavender in dark mode.
+	--gradient-primary: var(--theme-color-action);
+	--gradient-dark: #101116;
+	--gradient-live: #e11d48;
+	--shadow-card: none;
+	--shadow-hover: none;
+	--shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.45); // modals / floating chrome
+	--transition-smooth: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
 
-	// Translucent "glass" surface for hero cards (player header, offline
-	// banner, bottom content panel). Derived from --color-panel-bg.
-	--color-panel-bg-translucent: rgba(26, 29, 36, 0.7);
+	--color-panel-bg-translucent: rgba(24, 26, 33, 0.94);
 
-	// Themeable surface tokens used by modals, dropdowns and form fields.
-	// Dark values are the defaults; :root[data-theme='light'] overrides them
-	// further down in this file.
-	--color-panel-bg: #1a1d24; // modal / panel background
-	--color-panel-bg-alt: #1e293b; // table & collapse headers
-	--color-panel-bg-deep: #0f172a; // table body background
-	--color-panel-text: #e2e8f0; // primary text on panels
-	--color-panel-text-muted: #a0aec0; // secondary text on panels
-	--color-panel-border: #3b4252; // panel borders / neutral hover surfaces
-	--color-panel-border-soft: rgba(255, 255, 255, 0.1); // subtle separators
-	--color-field-bg: #2a2d38; // input / select / dropdown background
-	--color-field-border: rgba(255, 255, 255, 0.2); // input borders
-	--color-field-placeholder: rgba(255, 255, 255, 0.4); // input placeholders
-	--color-chip-bg: #374151; // tags / inline code chips
-	--color-hover-bg: rgba(255, 255, 255, 0.1); // hover overlay on panels
-	// Text-link color for reading contexts (prose docs, footer, body links).
-	// The brand action purple (#6544e9) is too dark to read on dark surfaces,
-	// so links get a lighter lavender here; light mode restores the brand
-	// purple below. This is separate from --theme-color-action, which also
-	// drives button backgrounds and must stay the saturated brand purple.
-	--color-panel-link: #a78bfa; // readable link text on dark surfaces
+	// Semantic surface tokens (dark default; light overrides below).
+	--surface-0: #101116;
+	--surface-1: #181a21;
+	--surface-2: #22252e;
+	--color-panel-bg: #181a21; // panel / header / card surface
+	--color-panel-bg-alt: #22252e; // raised / table headers / secondary surface
+	--color-panel-bg-deep: #101116; // app canvas
+	--color-panel-text: #f1f2f6; // primary text on panels
+	--color-panel-text-muted: #a3a8b8; // secondary text on panels
+	--color-panel-border: #3e4352; // strong borders / dividers
+	--color-panel-border-soft: #2e323d; // subtle structural separators
+	--color-field-bg: #22252e; // input / select / dropdown background
+	--color-field-border: #6b7080; // input borders (~3.5:1 on container)
+	--color-field-placeholder: #8b91a3; // readable placeholders
+	--color-chip-bg: #262a35; // tags / inline code chips
+	--color-hover-bg: rgba(255, 255, 255, 0.08); // hover overlay on panels
+	--color-panel-link: #a594ff; // readable link text on dark surfaces (~7.4:1)
 	--color-panel-link-hover: #c4b5fd; // link hover on dark surfaces
-	// Overlay tints that must invert between themes: translucent white on
-	// dark backgrounds, translucent black on light ones.
-	--color-overlay-faint: rgba(255, 255, 255, 0.05);
-	--color-overlay-soft: rgba(255, 255, 255, 0.1);
-	--color-overlay-medium: rgba(255, 255, 255, 0.2);
-	--color-overlay-strong: rgba(255, 255, 255, 0.35);
-	--color-scrollbar-thumb: rgba(255, 255, 255, 0.25);
+	--color-overlay-faint: rgba(255, 255, 255, 0.04);
+	--color-overlay-soft: rgba(255, 255, 255, 0.08);
+	--color-overlay-medium: rgba(255, 255, 255, 0.16);
+	--color-overlay-strong: rgba(255, 255, 255, 0.3);
+	--color-scrollbar-thumb: rgba(255, 255, 255, 0.22);
 
 	// Save-status indicator colors consumed by
 	// public/styles/admin/form-misc-elements.css. Semantic (theme-invariant)
@@ -118,8 +111,13 @@
 }
 
 html {
-	font-size: clamp(15px, 1.35vw, 16px);
+	font-size: clamp(14px, 1.15vw, 15px);
 	scroll-behavior: smooth;
+	color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
 }
 
 body {
@@ -128,25 +126,12 @@ body {
 	// for CJK glyphs, so regular is the modern readable default.
 	font-weight: 400;
 	margin: 0;
-	background: var(--gradient-dark);
-	background-attachment: fixed;
+	background: var(--color-panel-bg-deep);
 	min-height: 100vh;
+	min-height: 100dvh;
 	position: relative;
-
-	// Subtle animated gradient overlay
-	&::before {
-		content: '';
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background:
-			radial-gradient(ellipse at 20% 20%, rgba(99, 102, 241, 0.07) 0%, transparent 50%),
-			radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.07) 0%, transparent 50%);
-		pointer-events: none;
-		z-index: -1;
-	}
+	color: var(--color-panel-text);
+	-webkit-font-smoothing: antialiased;
 
 	div,
 	h1,
@@ -169,6 +154,7 @@ body {
 	h6 {
 		font-family: var(--theme-text-display-font-family);
 		color: unset; // reset some colors from global.less file
+		text-wrap: balance;
 	}
 
 	h1 {
@@ -745,53 +731,62 @@ div.ant-modal-container {
    dark card.
    ================================================ */
 :root[data-theme='light'] {
-	--gradient-dark: linear-gradient(180deg, #f2f4fa 0%, #e6eaf3 100%);
-	--shadow-panel: 0 10px 32px rgba(0, 0, 0, 0.16);
-	--color-panel-bg-translucent: rgba(255, 255, 255, 0.78);
+	--gradient-dark: #f6f7f9;
+	--shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+	--shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.08);
+	--shadow-panel: 0 12px 32px rgba(15, 23, 42, 0.14);
+	--color-panel-bg-translucent: rgba(255, 255, 255, 0.94);
 
 	// Surface tokens (see declarations at the top of this file)
+	--surface-0: #f6f7f9;
+	--surface-1: #ffffff;
+	--surface-2: #eef0f4;
 	--color-panel-bg: #ffffff;
-	--color-panel-bg-alt: #eef1f6;
-	--color-panel-bg-deep: #ffffff;
-	--color-panel-text: #1a202c;
-	--color-panel-text-muted: #4a5568;
-	--color-panel-border: #d7dce5;
-	--color-panel-border-soft: rgba(0, 0, 0, 0.08);
-	--color-field-bg: #f5f7fa;
-	--color-field-border: rgba(0, 0, 0, 0.15);
-	--color-field-placeholder: rgba(0, 0, 0, 0.45);
-	--color-chip-bg: #e2e8f0;
-	--color-hover-bg: rgba(0, 0, 0, 0.06);
-	// Restore the brand purple for links on light surfaces (readable on white).
-	--color-panel-link: #6544e9;
-	--color-panel-link-hover: #7a5cf3;
-	--color-overlay-faint: rgba(0, 0, 0, 0.04);
-	--color-overlay-soft: rgba(0, 0, 0, 0.07);
-	--color-overlay-medium: rgba(0, 0, 0, 0.13);
-	--color-overlay-strong: rgba(0, 0, 0, 0.25);
-	--color-scrollbar-thumb: rgba(0, 0, 0, 0.3);
+	--color-panel-bg-alt: #eef0f4;
+	--color-panel-bg-deep: #f6f7f9;
+	--color-panel-text: #181b24;
+	--color-panel-text-muted: #525c70;
+	--color-panel-border: #c5cbd8;
+	--color-panel-border-soft: #dde1e8;
+	--color-field-bg: #ffffff;
+	--color-field-border: #c5cbd8;
+	--color-field-placeholder: #6b7280;
+	--color-chip-bg: #eef0f4;
+	--color-hover-bg: rgba(15, 23, 42, 0.05);
+	--color-panel-link: #5834cd;
+	--color-panel-link-hover: #4824b8;
+	--color-overlay-faint: rgba(15, 23, 42, 0.03);
+	--color-overlay-soft: rgba(15, 23, 42, 0.06);
+	--color-overlay-medium: rgba(15, 23, 42, 0.12);
+	--color-overlay-strong: rgba(15, 23, 42, 0.24);
+	--color-scrollbar-thumb: rgba(15, 23, 42, 0.24);
 
 	// Chat notification text (join/part/name-change lines)
-	--theme-color-components-chat-text: #2d3748;
+	--theme-color-components-chat-text: #525c70;
 
-	// Chat username colors. The stock palette is tuned for dark backgrounds,
-	// so redefine each hue with the same saturation but lower lightness to
-	// stay readable on white. Note: these take precedence over admin-set
-	// appearance variables while light mode is active.
-	--theme-color-users-0: #cc3340;
-	--theme-color-users-1: #8f7d00;
-	--theme-color-users-2: #8a6d1f;
-	--theme-color-users-3: #2e8b09;
-	--theme-color-users-4: #067f87;
-	--theme-color-users-5: #0b6dbd;
-	--theme-color-users-6: #5a4fd0;
-	--theme-color-users-7: #b81fb8;
+	// Chat username colors tuned for contrast on white.
+	--theme-color-users-0: #c51f40;
+	--theme-color-users-1: #8a6d00;
+	--theme-color-users-2: #8a5e14;
+	--theme-color-users-3: #1f7a09;
+	--theme-color-users-4: #06747d;
+	--theme-color-users-5: #0b63ab;
+	--theme-color-users-6: #5243c2;
+	--theme-color-users-7: #a21caf;
 }
 
-:root[data-theme='light'] body::before {
-	background:
-		radial-gradient(ellipse at 20% 20%, rgba(99, 102, 241, 0.05) 0%, transparent 50%),
-		radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
 }
 
 // Brand-colored auth provider buttons (X black, Discord blurple, Google blue,

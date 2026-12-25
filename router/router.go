@@ -54,6 +54,7 @@ func Start() error {
 	http.HandleFunc("/preview.gif", controllers.GetPreview)
 	http.HandleFunc("/logo", controllers.GetLogo)
 	http.HandleFunc("/offline-media", controllers.GetOfflineMedia)
+	http.HandleFunc("/media/public/", controllers.ServePublicMedia)
 
 	// Browser-playable preview of the currently-effective offline clip
 	http.HandleFunc("/offline-clip", controllers.GetOfflineClipPreview)

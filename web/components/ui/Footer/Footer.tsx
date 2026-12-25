@@ -1,45 +1,19 @@
-import { FC, useEffect, useState } from 'react';
+import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from '@components/compat/Link';
 import styles from './Footer.module.scss';
-import { useServerStatus } from '../../stores/zustand-store';
-import { fetchData, TOKUSHOHO_PUBLIC, FAQ_PUBLIC } from '../../../utils/apis';
-import { useArchives } from '../../../utils/use-archives';
+import { useClientConfig, useServerStatus } from '../../stores/zustand-store';
 
 export const Footer: FC = () => {
 	const { t } = useTranslation();
 	const clientStatus = useServerStatus();
+	const clientConfig = useClientConfig();
 	const { versionNumber } = clientStatus;
-	const [tokushohoEnabled, setTokushohoEnabled] = useState<boolean>(false);
-	// Operator-set custom title for the legal disclosure link; empty falls back
-	// to the localized default label.
-	const [tokushohoTitle, setTokushohoTitle] = useState<string>('');
-	const [faqEnabled, setFaqEnabled] = useState<boolean>(false);
-	// Only surface the archives link when at least one recording is public.
-	const { archives } = useArchives();
-	const hasArchives = archives.length > 0;
-
-	useEffect(() => {
-		const checkTokushoho = async () => {
-			try {
-				const response = await fetchData(TOKUSHOHO_PUBLIC);
-				setTokushohoEnabled(response && response.enabled);
-				setTokushohoTitle((response && response.title) || '');
-			} catch (_error) {
-				setTokushohoEnabled(false);
-			}
-		};
-		const checkFaq = async () => {
-			try {
-				const response = await fetchData(FAQ_PUBLIC);
-				setFaqEnabled(response && response.enabled);
-			} catch (_error) {
-				setFaqEnabled(false);
-			}
-		};
-		checkTokushoho();
-		checkFaq();
-	}, []);
+	const nav = clientConfig.navigation;
+	const hasArchives = !!nav?.hasPublicArchives;
+	const tokushohoEnabled = !!nav?.tokushohoEnabled;
+	const tokushohoTitle = nav?.tokushohoTitle || '';
+	const faqEnabled = !!nav?.faqEnabled;
 
 	return (
 		<footer className={styles.footer} id="footer">

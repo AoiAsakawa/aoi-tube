@@ -2,6 +2,7 @@ package transcoder
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 
@@ -36,6 +37,10 @@ func setActiveLLHLSManager(m *LLHLSMuxerManager) {
 // loopback TCP port where the gohlslib muxer manager ingests it. Audio is
 // copied on every rendition (the RTMP source is already AAC, which gohlslib
 // consumes directly) so only video is re-encoded.
+//
+// When two or more transcoded renditions are present, a stepped filter_complex
+// downscales from the largest transcoded rendition to smaller ones using
+// fast_bilinear, reducing pixel work while keeping source keyframes aligned.
 func (t *LLHLSTranscoder) getLLHLSMpegtsString(ports []int) string {
 	args := []string{
 		fmt.Sprintf(`FFREPORT=file="%s":level=32`, logging.GetTranscoderLogFilePath()),
@@ -45,16 +50,66 @@ func (t *LLHLSTranscoder) getLLHLSMpegtsString(ports []int) string {
 		// Progress reports feed the encoder speed monitor (see encoderLoad.go).
 		ProgressFlag,
 		t.codec.GlobalFlags(),
+		// Keep decoder/filter threads bounded on small VPS hosts so x264 does
+		// not spawn competing thread pools across renditions.
+		"-threads 2",
+		"-filter_threads 1",
+		"-filter_complex_threads 1",
 		"-fflags +genpts+discardcorrupt",
 		"-flags +cgop",
 		"-f flv",
 		"-i pipe:0",
 	}
+
+	// Collect transcoded rendition indices so we can chain a stepped
+	// filter_complex (e.g. source -> 720p -> 360p) when there are 2+.
+	type transcodedRef struct {
+		idx    int
+		height int
+		width  int
+	}
+	var transcoded []transcodedRef
 	for i, v := range t.variants {
 		if i >= len(ports) {
 			break
 		}
-		args = append(args, t.renditionMpegtsOutput(v, ports[i]))
+		if !v.isVideoPassthrough {
+			transcoded = append(transcoded, transcodedRef{
+				idx:    i,
+				height: v.videoSize.Height,
+				width:  v.videoSize.Width,
+			})
+		}
+	}
+
+	labels := map[int]string{}
+	if len(transcoded) >= 2 {
+		sort.Slice(transcoded, func(a, b int) bool {
+			return transcoded[a].height > transcoded[b].height
+		})
+		var fc strings.Builder
+		prev := "0:v"
+		for k, ref := range transcoded {
+			outLabel := fmt.Sprintf("v%d", ref.idx)
+			labels[ref.idx] = "[" + outLabel + "]"
+			if k < len(transcoded)-1 {
+				splitLabel := fmt.Sprintf("s%d", ref.idx)
+				fmt.Fprintf(&fc, "[%s]scale=%d:%d:flags=fast_bilinear,split=2[%s][%s];",
+					prev, ref.width, ref.height, outLabel, splitLabel)
+				prev = splitLabel
+			} else {
+				fmt.Fprintf(&fc, "[%s]scale=%d:%d:flags=fast_bilinear[%s]",
+					prev, ref.width, ref.height, outLabel)
+			}
+		}
+		args = append(args, fmt.Sprintf(`-filter_complex "%s"`, fc.String()))
+	}
+
+	for i, v := range t.variants {
+		if i >= len(ports) {
+			break
+		}
+		args = append(args, t.renditionMpegtsOutputWithLabel(v, ports[i], labels[i]))
 	}
 	if mirror := t.diskMirrorOutput(); mirror != "" {
 		args = append(args, mirror)
@@ -120,6 +175,10 @@ func (t *LLHLSTranscoder) diskMirrorOutput() string {
 // renditionMpegtsOutput returns the ffmpeg output block for one rendition:
 // a mapped video+audio stream muxed to MPEG-TS over a loopback TCP connection.
 func (t *LLHLSTranscoder) renditionMpegtsOutput(v HLSVariant, port int) string {
+	return t.renditionMpegtsOutputWithLabel(v, port, "")
+}
+
+func (t *LLHLSTranscoder) renditionMpegtsOutputWithLabel(v HLSVariant, port int, videoMap string) string {
 	// nobuffer keeps ffmpeg from holding frames back before shipping them to the
 	// muxer, which is what actually delivers the low latency.
 	dest := fmt.Sprintf("-flush_packets 1 -f mpegts tcp://127.0.0.1:%d", port)
@@ -139,9 +198,26 @@ func (t *LLHLSTranscoder) renditionMpegtsOutput(v HLSVariant, port int) string {
 	}
 
 	preset := t.codec.GetPresetForLevel(v.cpuUsageLevel)
+	// Explicit per-rendition thread & preset discipline for small 4-vCPU hosts:
+	// 720p+ gets superfast (unless explicitly configured faster) and 2 threads;
+	// smaller rungs (e.g. 360p) get ultrafast and 1 thread.
+	threads := 2
+	if v.videoSize.Height > 0 && v.videoSize.Height < 720 {
+		threads = 1
+		if t.codec.Name() == "libx264" {
+			preset = "ultrafast"
+		}
+	} else if t.codec.Name() == "libx264" && preset == "veryfast" {
+		preset = "superfast"
+	}
+
+	vMap := "0:v:0"
+	if videoMap != "" {
+		vMap = videoMap
+	}
 
 	parts := []string{
-		"-map 0:v:0 -map 0:a:0?",
+		fmt.Sprintf("-map %s -map 0:a:0?", vMap),
 		"-c:v " + t.codec.Name(),
 	}
 	if preset != "" {
@@ -151,6 +227,8 @@ func (t *LLHLSTranscoder) renditionMpegtsOutput(v HLSVariant, port int) string {
 		"-tune zerolatency",
 		"-profile:v high",
 		"-pix_fmt yuv420p",
+		fmt.Sprintf("-threads:v %d", threads),
+		"-bf 0",
 		// Put keyframes at the SAME positions as the source stream (which the
 		// copied passthrough rendition keeps) rather than on a fixed 1s grid. A
 		// fixed -g lands on an exact-1.0s grid while the 59.94fps source keys land
@@ -162,7 +240,11 @@ func (t *LLHLSTranscoder) renditionMpegtsOutput(v HLSVariant, port int) string {
 		"-sc_threshold 0",
 		"-force_key_frames source",
 		fmt.Sprintf("-b:v %dk -maxrate %dk -bufsize %dk", v.getAllocatedVideoBitrate(), v.getMaxVideoBitrate(), v.getBufferSize()),
-		fmt.Sprintf("-vf scale=%d:%d", v.videoSize.Width, v.videoSize.Height),
+	)
+	if videoMap == "" {
+		parts = append(parts, fmt.Sprintf("-vf scale=%d:%d:flags=fast_bilinear", v.videoSize.Width, v.videoSize.Height))
+	}
+	parts = append(parts,
 		// Audio is copied (source AAC), not re-encoded.
 		"-c:a copy",
 		dest,

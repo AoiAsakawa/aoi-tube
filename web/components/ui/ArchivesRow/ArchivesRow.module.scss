@@ -1,11 +1,11 @@
 @use '../../../styles/mixins.scss' as mixins;
 
 .container {
-	// Match the 1rem side margin the player and status bar keep on desktop.
-	margin: 1rem 1rem 0.5rem;
+	margin: 0;
+	padding: 0 4px;
 
 	@include mixins.screen(tablet) {
-		margin: 1rem 0.75rem 0.5rem;
+		padding: 0 12px;
 	}
 }
 
@@ -20,18 +20,18 @@
 .heading {
 	margin: 0;
 	font-family: var(--theme-text-display-font-family);
-	font-size: 1.15rem;
+	font-size: 1.1rem;
 	font-weight: 600;
 	color: var(--color-panel-text);
 }
 
 .viewAllLink {
 	flex-shrink: 0;
-	font-size: 0.9rem;
-	color: var(--theme-color-action);
+	font-size: 0.88rem;
+	color: var(--color-panel-link);
 
 	&:hover {
-		color: var(--theme-color-action-hover);
+		color: var(--color-panel-link-hover);
 		text-decoration: underline;
 	}
 }
@@ -52,4 +52,25 @@
 	flex: 0 0 280px;
 	width: 280px;
 	scroll-snap-align: start;
+}
+
+.skeletonCard {
+	box-sizing: border-box;
+	width: 100%;
+	overflow: hidden;
+	background: var(--color-panel-bg);
+	border: 1px solid var(--color-panel-border-soft);
+	border-radius: var(--theme-rounded-corners);
+}
+
+.skeletonThumb {
+	aspect-ratio: 16 / 9;
+	width: 100%;
+	background: var(--color-chip-bg);
+}
+
+.skeletonBody {
+	box-sizing: border-box;
+	height: 62px;
+	padding: 10px 12px 12px;
 }

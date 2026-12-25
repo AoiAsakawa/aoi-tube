@@ -71,8 +71,8 @@ func GetLLHLSLatencyConfigs() map[int]LLHLSLatencyLevel {
 	return map[int]LLHLSLatencyLevel{
 		0: {Level: 0, PartDurationMS: 100, SegmentDurationS: 1, PartHoldBack: 2},  // Ultra-low: ~0.5s
 		1: {Level: 1, PartDurationMS: 200, SegmentDurationS: 1, PartHoldBack: 3},  // Low: ~1s
-		2: {Level: 2, PartDurationMS: 333, SegmentDurationS: 2, PartHoldBack: 3},  // Medium: ~2s (default)
-		3: {Level: 3, PartDurationMS: 500, SegmentDurationS: 2, PartHoldBack: 4},  // High: ~3s
+		2: {Level: 2, PartDurationMS: 490, SegmentDurationS: 2, PartHoldBack: 3},  // Medium: ~1.5s (500ms parts, 10ms margin avoids 333/334ms jitter)
+		3: {Level: 3, PartDurationMS: 490, SegmentDurationS: 4, PartHoldBack: 4},  // High: ~2s (stable 500ms parts, longer segments)
 		4: {Level: 4, PartDurationMS: 1000, SegmentDurationS: 4, PartHoldBack: 3}, // Standard: ~5s
 	}
 }

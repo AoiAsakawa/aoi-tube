@@ -6,101 +6,93 @@ import (
 
 	log "github.com/sirupsen/logrus"
 
-	"github.com/aoiasakawa/aoitube/core/data"
 	"github.com/aoiasakawa/aoitube/core/webrtc"
-	"github.com/aoiasakawa/aoitube/utils"
 )
 
-// dropWriterQueueDepth bounds how many pending RTMP chunks the WebRTC tee will
-// buffer before it starts dropping. Under normal load FFmpeg keeps the queue
-// near-empty; the bound only matters if the encoder stalls, in which case
-// dropping (rather than blocking) is what keeps the HLS transcoder unaffected.
-const dropWriterQueueDepth = 256
+// flvTeeQueueDepth bounds how many raw FLV chunks are buffered between the
+// RTMP tee (which feeds LL-HLS at full priority) and the WebRTC GOP cache
+// parser. If the queue fills, chunks are dropped cleanly and the parser resets
+// so LL-HLS is never back-pressured and half-tags never corrupt FFmpeg.
+const flvTeeQueueDepth = 256
 
-// dropWriter is a non-blocking io.Writer: Write copies the bytes and enqueues
-// them, dropping when the queue is full instead of blocking the caller. A
-// background goroutine drains the queue to the wrapped writer. This is what lets
-// the RTMP tee feed the WebRTC pipeline without ever back-pressuring the HLS
-// transcoder that shares the same source stream.
-type dropWriter struct {
+type flvTeeFeeder struct {
+	gen       uint64
 	ch        chan []byte
 	done      chan struct{}
 	closeOnce sync.Once
+	sfu       *webrtc.SFU
 }
 
-func newDropWriter(w io.Writer) *dropWriter {
-	d := &dropWriter{
-		ch:   make(chan []byte, dropWriterQueueDepth),
+func newFLVTeeFeeder(gen uint64) *flvTeeFeeder {
+	f := &flvTeeFeeder{
+		gen:  gen,
+		ch:   make(chan []byte, flvTeeQueueDepth),
 		done: make(chan struct{}),
+		sfu:  webrtc.GetSFU(),
 	}
-	go d.drain(w)
-	return d
+	go f.drain()
+	return f
 }
 
-func (d *dropWriter) Write(p []byte) (int, error) {
-	// io.Copy reuses its buffer after Write returns, so the bytes must be
-	// copied before they are handed to the drain goroutine.
+func (f *flvTeeFeeder) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	// Non-blocking check before allocating so full queues do zero heap churn.
+	select {
+	case <-f.done:
+		return len(p), nil
+	default:
+	}
+
 	b := make([]byte, len(p))
 	copy(b, p)
-
 	select {
-	case d.ch <- b:
+	case f.ch <- b:
 	default:
-		// Queue full: drop to protect the HLS transcoder from encoder stalls.
+		// Reset parser on discontinuity so partial tags are never fed onward.
+		f.sfu.ResetFLVParser(f.gen)
 	}
 	return len(p), nil
 }
 
-func (d *dropWriter) drain(w io.Writer) {
+func (f *flvTeeFeeder) drain() {
 	for {
 		select {
-		case b := <-d.ch:
-			if _, err := w.Write(b); err != nil {
-				return
-			}
-		case <-d.done:
+		case b := <-f.ch:
+			f.sfu.FeedFLV(f.gen, b)
+		case <-f.done:
 			return
 		}
 	}
 }
 
-func (d *dropWriter) close() {
-	d.closeOnce.Do(func() { close(d.done) })
+func (f *flvTeeFeeder) close() {
+	f.closeOnce.Do(func() { close(f.done) })
 }
 
-// startWebRTCMediaTee fans the incoming RTMP/FLV stream out to both the HLS
-// transcoder (via the returned reader) and the WebRTC media pipeline. The
-// WebRTC side receives data through a non-blocking, drop-on-backpressure writer
-// so a slow or stalled WebRTC encoder can never delay the transcoder that
-// serves every HLS/LL-HLS viewer.
-//
-// If the WebRTC pipeline fails to start, the original reader is returned
-// unchanged so HLS proceeds exactly as it would without WebRTC.
-func startWebRTCMediaTee(rtmpOut *io.PipeReader) *io.PipeReader {
-	ffmpegPath := utils.ValidatedFfmpegPath(data.GetFfMpegPath())
-
-	webrtcReader, webrtcWriter := io.Pipe()
-	if err := webrtc.GetSFU().StartMedia(ffmpegPath, webrtcReader); err != nil {
-		log.Warnln("WebRTC media pipeline not started, HLS unaffected:", err)
-		_ = webrtcReader.Close()
-		_ = webrtcWriter.Close()
+// startWebRTCMediaTee feeds incoming RTMP/FLV bytes to the LL-HLS transcoder
+// at full priority while mirroring chunks asynchronously into the WebRTC GOP
+// cache for generation gen. No WebRTC FFmpeg process is started here; FFmpeg
+// spawns lazily only when a WebRTC viewer actually connects.
+func startWebRTCMediaTee(rtmpOut *io.PipeReader, gen uint64) *io.PipeReader {
+	if gen == 0 {
 		return rtmpOut
 	}
 
 	transcoderReader, transcoderWriter := io.Pipe()
-	drop := newDropWriter(webrtcWriter)
+	feeder := newFLVTeeFeeder(gen)
 
 	go func() {
-		// The transcoder writer comes first so its back-pressure semantics are
-		// identical to feeding it directly; the drop writer never blocks.
-		mw := io.MultiWriter(transcoderWriter, drop)
+		mw := io.MultiWriter(transcoderWriter, feeder)
 		if _, err := io.Copy(mw, rtmpOut); err != nil {
 			log.Debugln("RTMP tee copy ended:", err)
 		}
 		_ = transcoderWriter.Close()
-		drop.close()
-		_ = webrtcWriter.Close()
-		webrtc.GetSFU().StopMedia()
+		feeder.close()
+		// Signal input EOF without tearing down active tracks so end-of-stream
+		// clip playback in PlayEndClipAndStopForGeneration cannot race EOF.
+		webrtc.GetSFU().SignalBroadcastInputEnded(gen)
 	}()
 
 	return transcoderReader

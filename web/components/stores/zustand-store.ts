@@ -19,6 +19,58 @@ import { setLocalStorage } from '../../utils/localStorage';
 // ClientConfigStore uses to restore the session on load.
 const ACCESS_TOKEN_KEY = 'accessToken';
 
+function readHydratedClientConfig(): ClientConfig {
+	if (typeof window === 'undefined') {
+		return makeEmptyClientConfig();
+	}
+	try {
+		const raw = (window as unknown as { configHydration?: string }).configHydration;
+		if (raw) {
+			return JSON.parse(raw) as ClientConfig;
+		}
+	} catch {
+		// Fall back to empty config if hydration JSON is invalid.
+	}
+	return makeEmptyClientConfig();
+}
+
+function readHydratedServerStatus(): { status: ServerStatus; hydrated: boolean } {
+	if (typeof window === 'undefined') {
+		return { status: makeEmptyServerStatus(), hydrated: false };
+	}
+	try {
+		const raw = (window as unknown as { statusHydration?: string }).statusHydration;
+		if (raw) {
+			return { status: JSON.parse(raw) as ServerStatus, hydrated: true };
+		}
+	} catch {
+		// Fall back to empty status if hydration JSON is invalid.
+	}
+	return { status: makeEmptyServerStatus(), hydrated: false };
+}
+
+function makeInitialAppState(hydrated: boolean, online: boolean): AppStateOptions {
+	if (!hydrated) {
+		return makeEmptyAppState();
+	}
+	if (online) {
+		return {
+			chatAvailable: true,
+			chatLoading: false,
+			videoAvailable: true,
+			appLoading: false,
+		};
+	}
+	return {
+		chatAvailable: false,
+		chatLoading: false,
+		videoAvailable: false,
+		appLoading: false,
+	};
+}
+
+const initialHydratedStatus = readHydratedServerStatus();
+
 // In-flight registration promise, shared by concurrent ensureRegistered()
 // callers so only one anonymous user is ever created per session.
 let inFlightRegistration: Promise<string | null> | null = null;
@@ -126,11 +178,11 @@ export const setWebsocketDisconnected = (disconnected: boolean) => {
 export const useAppStore = create<AppStore>()(
 	subscribeWithSelector((set, get) => ({
 		// Server status
-		serverStatus: makeEmptyServerStatus(),
+		serverStatus: initialHydratedStatus.status,
 		setServerStatus: status => set({ serverStatus: status }),
 
 		// Client config
-		clientConfig: makeEmptyClientConfig(),
+		clientConfig: readHydratedClientConfig(),
 		setClientConfig: config => set({ clientConfig: config }),
 
 		// Access token
@@ -199,7 +251,10 @@ export const useAppStore = create<AppStore>()(
 		setWebsocketService: service => set({ websocketService: service }),
 
 		// App state
-		appState: makeEmptyAppState(),
+		appState: makeInitialAppState(
+			initialHydratedStatus.hydrated,
+			Boolean(initialHydratedStatus.status.online),
+		),
 		setAppState: state => set({ appState: state }),
 
 		// Mobile detection

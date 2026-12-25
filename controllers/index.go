@@ -27,16 +27,20 @@ func IndexHandler(w http.ResponseWriter, r *http.Request) {
 	// Set a cache control max-age header
 	middleware.SetCachingHeaders(w, r)
 
-	nonceRandom, _ := utils.GenerateRandomString(5)
+	nonceRandom, err := utils.GenerateRandomString(16)
+	if err != nil {
+		http.Error(w, "failed to generate nonce", http.StatusInternalServerError)
+		return
+	}
 
 	// Set our global HTTP headers
 	middleware.SetHeaders(w, fmt.Sprintf("nonce-%s", nonceRandom))
 
 	if isIndexRequest {
 		// The HTML shell must never be cached: it references hashed asset
-		// bundles, and a cached shell keeps pointing browsers at stale
-		// bundles after every deploy.
-		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		// bundles, carries a per-request CSP nonce, and must not leak state.
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("Pragma", "no-cache")
 		renderIndexHtml(w, nonceRandom)
 		return
 	}
@@ -46,20 +50,25 @@ func IndexHandler(w http.ResponseWriter, r *http.Request) {
 
 func renderIndexHtml(w http.ResponseWriter, nonce string) {
 	type serverSideContent struct {
-		Name             string
-		Summary          string
-		RequestedURL     string
-		TagsString       string
-		ThumbnailURL     string
-		Thumbnail        string
-		Image            string
-		StatusJSON       string
-		ServerConfigJSON string
-		Nonce            string
-		LogoUniqueness   string
+		Name              string
+		Summary           string
+		RequestedURL      string
+		TagsString        string
+		ThumbnailURL      string
+		Thumbnail         string
+		Image             string
+		StatusJSON        string
+		ServerConfigJSON  string
+		Nonce             string
+		LogoUniqueness    string
+		OfflinePreloadURL string
 	}
 
-	status := getStatusResponse()
+	// Always embed the anonymous-safe status snapshot in SSR HTML so silent
+	// (test) broadcast details can never leak through HTML or intermediary caches.
+	// Authorized admins/moderators receive live TEST status on the initial
+	// authenticated /api/status fetch.
+	status := getPublicStatusResponse()
 	sb, err := json.Marshal(status)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -85,18 +94,24 @@ func renderIndexHtml(w http.ResponseWriter, nonce string) {
 		previewImage += "?u=" + u
 	}
 
+	offlinePreloadURL := ""
+	if !status.Online && config.OfflineMediaType != "video" && config.OfflineMediaURL != "" {
+		offlinePreloadURL = config.OfflineMediaURL
+	}
+
 	content := serverSideContent{
-		Name:             data.GetServerName(),
-		Summary:          data.GetServerSummary(),
-		RequestedURL:     data.GetServerURL(),
-		TagsString:       strings.Join(data.GetServerMetadataTags(), ","),
-		ThumbnailURL:     previewImage,
-		Thumbnail:        previewImage,
-		Image:            "/logo/external",
-		StatusJSON:       string(sb),
-		ServerConfigJSON: string(cb),
-		Nonce:            nonce,
-		LogoUniqueness:   data.GetLogoUniquenessString(),
+		Name:              data.GetServerName(),
+		Summary:           data.GetServerSummary(),
+		RequestedURL:      data.GetServerURL(),
+		TagsString:        strings.Join(data.GetServerMetadataTags(), ","),
+		ThumbnailURL:      previewImage,
+		Thumbnail:         previewImage,
+		Image:             "/logo/external",
+		StatusJSON:        string(sb),
+		ServerConfigJSON:  string(cb),
+		Nonce:             nonce,
+		LogoUniqueness:    data.GetLogoUniquenessString(),
+		OfflinePreloadURL: offlinePreloadURL,
 	}
 
 	index, err := static.GetWebIndexTemplate()

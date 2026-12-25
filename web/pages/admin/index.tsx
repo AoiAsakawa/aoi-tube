@@ -14,8 +14,6 @@ import { formatIPAddress, isEmptyObject } from '../../utils/format';
 
 import { AdminLayout } from '../../components/layouts/AdminLayout';
 
-// Lazy loaded components
-
 const UserOutlined = dynamic(() => import('@ant-design/icons/UserOutlined'), {
 	ssr: false,
 });
@@ -23,20 +21,6 @@ const UserOutlined = dynamic(() => import('@ant-design/icons/UserOutlined'), {
 const ClockCircleOutlined = dynamic(() => import('@ant-design/icons/ClockCircleOutlined'), {
 	ssr: false,
 });
-
-function streamDetailsFormatter(streamDetails) {
-	return (
-		<ul className="statistics-list">
-			<li>
-				{streamDetails.videoCodec || 'Unknown'} @ {streamDetails.videoBitrate || 'Unknown'} kbps
-			</li>
-			<li>{streamDetails.framerate || 'Unknown'} fps</li>
-			<li>
-				{streamDetails.width} x {streamDetails.height}
-			</li>
-		</ul>
-	);
-}
 
 export default function Home() {
 	const { t, i18n } = useTranslation();
@@ -56,16 +40,10 @@ export default function Home() {
 			// Ignore log-fetch failures on the dashboard.
 		}
 	};
-	const getMoreStats = () => {
-		getLogs();
-	};
 
 	useEffect(() => {
-		getMoreStats();
-
-		let intervalId = null;
-		intervalId = setInterval(getMoreStats, FETCH_INTERVAL);
-
+		getLogs();
+		const intervalId = setInterval(getLogs, FETCH_INTERVAL);
 		return () => {
 			clearInterval(intervalId);
 		};
@@ -85,45 +63,14 @@ export default function Home() {
 		return <Offline logs={logsData} config={configData} />;
 	}
 
-	// map out settings
-	const videoQualitySettings = serverStatusData?.currentBroadcast?.outputSettings?.map(setting => {
-		const { audioPassthrough, videoPassthrough, audioBitrate, videoBitrate, framerate } = setting;
-
-		const audioSetting = audioPassthrough
-			? `${streamDetails.audioCodec || 'Unknown'}, ${streamDetails.audioBitrate} kbps`
-			: `${audioBitrate || 'Unknown'} kbps`;
-
-		const videoSetting = videoPassthrough
-			? `${streamDetails.videoBitrate || 'Unknown'} kbps, ${streamDetails.framerate} fps ${
-					streamDetails.width
-				} x ${streamDetails.height}`
-			: `${videoBitrate || 'Unknown'} kbps, ${framerate} fps`;
-
-		return (
-			<div
-				className="stream-details-item-container"
-				key={`setting-${videoBitrate}-${audioBitrate}`}
-			>
-				<Statistic
-					className="stream-details-item"
-					title={t('admin.pages.home.outboundVideoStream')}
-					value={videoSetting}
-				/>
-				<Statistic
-					className="stream-details-item"
-					title={t('admin.pages.home.outboundAudioStream')}
-					value={audioSetting}
-				/>
-			</div>
-		);
-	});
-
-	// inbound
+	const outputSettings = serverStatusData?.currentBroadcast?.outputSettings || [];
 	const { viewerCount, sessionPeakViewerCount, encoder: encoderLoad } = serverStatusData;
-
-	const streamAudioDetailString = `${streamDetails.audioCodec}, ${
+	const streamAudioDetailString = `${streamDetails.audioCodec || 'Unknown'}, ${
 		streamDetails.audioBitrate || 'Unknown'
 	} kbps`;
+	const inboundVideoSummary = `${streamDetails.videoCodec || 'Unknown'} @ ${
+		streamDetails.videoBitrate || 'Unknown'
+	} kbps · ${streamDetails.framerate || 'Unknown'} fps · ${streamDetails.width} × ${streamDetails.height}`;
 
 	const broadcastDate = new Date(broadcaster.time);
 
@@ -131,9 +78,9 @@ export default function Home() {
 		<div className="home-container">
 			<div className="sections-container">
 				<div className="online-status-section">
-					<Card size="small" type="inner" className="online-details-card">
+					<Card size="small" className="online-details-card">
 						<Row gutter={[16, 16]} align="middle">
-							<Col span={8} sm={24} md={8}>
+							<Col xs={24} sm={24} md={8}>
 								<Statistic
 									title={t('admin.pages.home.streamStarted', {
 										relative: formatRelative(broadcastDate, Date.now(), { locale: dateLocale }),
@@ -142,14 +89,14 @@ export default function Home() {
 									prefix={<ClockCircleOutlined />}
 								/>
 							</Col>
-							<Col span={8} sm={24} md={8}>
+							<Col xs={12} sm={12} md={8}>
 								<Statistic
 									title={t('admin.pages.home.viewers')}
 									value={viewerCount}
 									prefix={<UserOutlined />}
 								/>
 							</Col>
-							<Col span={8} sm={24} md={8}>
+							<Col xs={12} sm={12} md={8}>
 								<Statistic
 									title={t('admin.pages.home.peakViewers')}
 									value={sessionPeakViewerCount}
@@ -157,8 +104,6 @@ export default function Home() {
 								/>
 							</Col>
 						</Row>
-						{/* The server measures this itself, so it shows even when no
-						    viewer is reporting playback problems yet. */}
 						{encoderLoad?.fallingBehind && (
 							<Alert
 								type="warning"
@@ -175,39 +120,52 @@ export default function Home() {
 				</div>
 
 				<Row gutter={[16, 16]} className="section stream-details-section">
-					<Col className="stream-details" span={24}>
+					<Col xs={24} lg={12}>
 						<Card
 							size="small"
 							title={t('admin.pages.home.outboundDetails')}
-							type="inner"
 							className="outbound-details"
+							style={{ height: '100%' }}
 						>
-							{videoQualitySettings}
-						</Card>
-
-						<Card size="small" title={t('admin.pages.home.inboundDetails')} type="inner">
-							<Statistic
-								className="stream-details-item"
-								title={t('admin.pages.home.input')}
-								value={`${encoder} ${formatIPAddress(remoteAddr)}`}
-							/>
-							<Statistic
-								className="stream-details-item"
-								title={t('admin.pages.home.inboundVideoStream')}
-								value={streamDetails}
-								formatter={streamDetailsFormatter}
-							/>
-							<Statistic
-								className="stream-details-item"
-								title={t('admin.pages.home.inboundAudioStream')}
-								value={streamAudioDetailString}
-							/>
+							{outputSettings.map((setting, idx) => {
+								const { audioPassthrough, videoPassthrough, audioBitrate, videoBitrate, framerate } =
+									setting;
+								const audioSetting = audioPassthrough
+									? `${streamDetails.audioCodec || 'Unknown'}, ${streamDetails.audioBitrate} kbps`
+									: `${audioBitrate || 'Unknown'} kbps`;
+								const videoSetting = videoPassthrough
+									? `${streamDetails.videoBitrate || 'Unknown'} kbps, ${streamDetails.framerate} fps ${streamDetails.width} × ${streamDetails.height}`
+									: `${videoBitrate || 'Unknown'} kbps, ${framerate} fps`;
+								return (
+									<React.Fragment key={`setting-${videoBitrate}-${audioBitrate}-${idx}`}>
+										{idx > 0 && <hr className="stream-kv-divider" />}
+										<dl className="stream-kv-list">
+											<dt>{t('admin.pages.home.outboundVideoStream')}</dt>
+											<dd>{videoSetting}</dd>
+											<dt>{t('admin.pages.home.outboundAudioStream')}</dt>
+											<dd>{audioSetting}</dd>
+										</dl>
+									</React.Fragment>
+								);
+							})}
 						</Card>
 					</Col>
-
+					<Col xs={24} lg={12}>
+						<Card size="small" title={t('admin.pages.home.inboundDetails')} style={{ height: '100%' }}>
+							<dl className="stream-kv-list">
+								<dt>{t('admin.pages.home.input')}</dt>
+								<dd>
+									{encoder} {formatIPAddress(remoteAddr)}
+								</dd>
+								<dt>{t('admin.pages.home.inboundVideoStream')}</dt>
+								<dd>{inboundVideoSummary}</dd>
+								<dt>{t('admin.pages.home.inboundAudioStream')}</dt>
+								<dd>{streamAudioDetailString}</dd>
+							</dl>
+						</Card>
+					</Col>
 				</Row>
 			</div>
-			<br />
 			<LogTable logs={logsData} pageSize={5} />
 		</div>
 	);

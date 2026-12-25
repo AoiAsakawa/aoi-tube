@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import CodeMirror from '@uiw/react-codemirror';
 import { bbedit } from '@uiw/codemirror-theme-bbedit';
-import { languages } from '@codemirror/language-data';
 import {
 	TextFieldWithSubmit,
 	TEXTFIELD_TYPE_TEXTAREA,
@@ -153,7 +152,7 @@ export default function EditInstanceDetails() {
 							onChange={value => {
 								handleFieldChange({ fieldName: 'offlineMessage', value });
 							}}
-							extensions={[markdown({ base: markdownLanguage, codeLanguages: languages })]}
+							extensions={[markdown({ base: markdownLanguage })]}
 						/>
 						<div className="field-tip">{t('admin.sections.instanceDetails.offlineMessageTip')}</div>
 						<div style={{ textAlign: 'right', marginTop: '10px' }}>

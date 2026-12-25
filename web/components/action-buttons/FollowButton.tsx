@@ -1,32 +1,24 @@
-import { Button, ButtonProps } from 'antd';
-
-import { FC } from 'react';
+import { ButtonHTMLAttributes, FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import dynamic from '@components/compat/dynamic';
+import cn from 'classnames';
 import styles from './ActionButton/ActionButton.module.scss';
+import primStyles from '../ui/viewer-primitives/ViewerPrimitives.module.scss';
+import { HeartIcon } from '../ui/viewer-primitives/ViewerIcons';
 
-// Lazy loaded components
+export type FollowButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
-const HeartFilled = dynamic(() => import('@ant-design/icons/HeartFilled'), {
-	ssr: false,
-});
-
-export type FollowButtonProps = ButtonProps & {
-	onClick?: () => void;
-};
-
-export const FollowButton: FC<FollowButtonProps> = ({ onClick, ...props }) => {
+export const FollowButton: FC<FollowButtonProps> = ({ onClick, className, ...props }) => {
 	const { t } = useTranslation();
 	return (
-		<Button
+		<button
 			{...props}
-			type="primary"
-			className={styles.button}
-			icon={<HeartFilled />}
+			type="button"
+			className={cn(primStyles.nativeBtn, primStyles.nativeBtnPrimary, styles.button, className)}
 			onClick={onClick}
 			id="follow-button"
 		>
-			{t('ui.buttons.follow')}
-		</Button>
+			<HeartIcon size={15} />
+			<span>{t('ui.buttons.follow')}</span>
+		</button>
 	);
 };

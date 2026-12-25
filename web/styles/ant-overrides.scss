@@ -72,14 +72,37 @@ BUTTONS
 }
 
 .ant-btn-primary[disabled] {
-	background-color: var(--theme-color-components-primary-button-background-disabled);
-	border-color: var(--theme-color-components-primary-button-border-disabled);
-	color: var(--theme-color-components-primary-button-text-disabled);
+	background-color: var(--color-overlay-soft);
+	border-color: var(--color-panel-border-soft);
+	color: var(--color-panel-text-muted);
 	&:hover,
 	&:focus {
-		background-color: var(--theme-color-components-primary-button-background-disabled);
-		border-color: var(--theme-color-components-primary-button-border-disabled);
-		color: var(--theme-color-components-primary-button-text-disabled);
+		background-color: var(--color-overlay-soft);
+		border-color: var(--color-panel-border-soft);
+		color: var(--color-panel-text-muted);
+	}
+}
+
+.ant-btn-dangerous:not(.ant-btn-primary):not([disabled]) {
+	color: #fb7185;
+	border-color: rgba(251, 113, 133, 0.45);
+	background-color: transparent;
+	&:hover,
+	&:focus {
+		color: #fda4af;
+		border-color: #fb7185;
+		background-color: rgba(244, 63, 94, 0.12);
+	}
+}
+
+:root[data-theme='light'] .ant-btn-dangerous:not(.ant-btn-primary):not([disabled]) {
+	color: #c51f40;
+	border-color: rgba(197, 31, 64, 0.45);
+	&:hover,
+	&:focus {
+		color: #a61734;
+		border-color: #c51f40;
+		background-color: rgba(197, 31, 64, 0.08);
 	}
 }
 

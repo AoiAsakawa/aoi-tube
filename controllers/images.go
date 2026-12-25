@@ -20,10 +20,11 @@ const (
 
 // previewThumbCache keeps the thumbnail and preview images in memory for a
 // short time so busy landing pages don't hit the disk per request
-// (upstream #3462). Capacity 2: one slot each for thumbnail and preview.
+// (upstream #3462). Capacity 8 avoids thrashing across thumbnail, live poster,
+// and preview slots.
 var previewThumbCache = ttlcache.New(
 	ttlcache.WithTTL[string, []byte](15*time.Second),
-	ttlcache.WithCapacity[string, []byte](2),
+	ttlcache.WithCapacity[string, []byte](8),
 	ttlcache.WithDisableTouchOnHit[string, []byte](),
 )
 
@@ -111,7 +112,9 @@ func GetLivePosterImage(w http.ResponseWriter, r *http.Request) {
 	writeBytesAsImage(static.GetLivePlaceholder(), contentTypeJPEG, w, 5)
 }
 
-// GetPreview will return the preview gif as a response.
+// GetPreview serves the preview gif if one exists on disk, or falls back to
+// the static live thumbnail / poster / logo with an accurate Content-Type
+// (periodic GIF generation is disabled to avoid saturating small VPS CPUs).
 func GetPreview(w http.ResponseWriter, r *http.Request) {
 	// See GetThumbnail: don't leak stream content.
 	if !canViewStream(r) {
@@ -123,13 +126,13 @@ func GetPreview(w http.ResponseWriter, r *http.Request) {
 	imagePath := filepath.Join(config.TempDir, imageFilename)
 
 	if !utils.DoesFileExists(imagePath) {
-		GetLogo(w, r)
+		GetThumbnail(w, r)
 		return
 	}
 
 	imageBytes, err := getCachedImage(imagePath)
 	if err != nil {
-		GetLogo(w, r)
+		GetThumbnail(w, r)
 		return
 	}
 

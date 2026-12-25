@@ -6,6 +6,7 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { antdDeepImports } from './vite-plugins/antdDeepImports';
+import { jaViewerCatalogPlugin } from './vite-plugins/jaViewerCatalog';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +45,7 @@ const SERVER_METADATA = `
     <meta property="twitter:player" content="{{.RequestedURL}}/embed/video" />
     <meta property="twitter:player:width" content="560" />
     <meta property="twitter:player:height" content="315" />
+    {{if .OfflinePreloadURL}}<link rel="preload" as="image" href="{{.OfflinePreloadURL}}" fetchpriority="high" />{{end}}
     <script nonce="{{.Nonce}}">
       window.configHydration = {{.ServerConfigJSON}};
       window.statusHydration = {{.StatusJSON}};
@@ -139,6 +141,7 @@ export default defineConfig(({ mode }) => {
 		// the per-entry deep-link fallback instead of Vite's single-page fallback.
 		appType: 'mpa',
 		plugins: [
+			jaViewerCatalogPlugin(__dirname),
 			react(),
 			// Import `.svg?react` as a React component (default export), replacing the
 			// former @svgr/webpack rule.

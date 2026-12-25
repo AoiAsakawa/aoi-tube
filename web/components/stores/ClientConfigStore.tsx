@@ -73,7 +73,9 @@ export const ClientConfigStore: FC = () => {
 	const setHiddenMessageIds = useAppStore.getState().setHiddenMessageIds;
 	const enqueueScreenEffect = useAppStore.getState().enqueueScreenEffect;
 
-	const [hasLoadedConfig, setHasLoadedConfig] = useState(false);
+	const [hasLoadedConfig, setHasLoadedConfig] = useState(
+		() => typeof window !== 'undefined' && Boolean((window as any).configHydration),
+	);
 
 	// The chat socket and the access token it was opened with. These live in
 	// refs because they have to survive re-renders: as a plain local the socket
@@ -488,6 +490,12 @@ export const ClientConfigStore: FC = () => {
 
 			// Skip when the metadata is empty
 			if (Object.keys(mergedMeta).length === 0) {
+				return;
+			}
+
+			// Do not let XState's initial 'loading' snapshot overwrite a store
+			// that was already hydrated synchronously from window.*Hydration.
+			if (mergedMeta.appLoading && !useAppStore.getState().appState.appLoading) {
 				return;
 			}
 

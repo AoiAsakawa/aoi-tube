@@ -1,6 +1,6 @@
 import { Popover, Spin } from 'antd';
 import React, { FC, useMemo, useState, useEffect } from 'react';
-import { Transforms, createEditor, BaseEditor, Text, Descendant, Editor } from 'slate';
+import { Transforms, createEditor, BaseEditor, Text, Descendant, Editor, Range } from 'slate';
 import {
 	Slate,
 	DefaultPlaceholder,
@@ -173,7 +173,8 @@ export const ChatTextField: FC<ChatTextFieldProps> = ({
 	// The purchase form is mounted (and its code fetched) on first open, then
 	// kept mounted so what the viewer entered survives closing it.
 	const [donationFormRequested, setDonationFormRequested] = useState(false);
-	const [characterCount, setCharacterCount] = useState(defaultText?.length);
+	const [characterCount, setCharacterCount] = useState(defaultText?.length || 0);
+	const isComposingRef = React.useRef(false);
 	const [paypayEnabled, setPaypayEnabled] = useState<boolean>(false);
 	const [metamaskEnabled, setMetamaskEnabled] = useState<boolean>(false);
 	const [doneruEnabled, setDoneruEnabled] = useState<boolean>(false);
@@ -272,9 +273,37 @@ export const ChatTextField: FC<ChatTextFieldProps> = ({
 		},
 	];
 
+	const hasContent = (node: any): boolean => {
+		if (Text.isText(node)) {
+			return node.text.trim().length > 0;
+		}
+		if (node.type === 'image') {
+			return true;
+		}
+		return Array.isArray(node.children) && node.children.some(hasContent);
+	};
+
+	const getSelectedLength = (): number => {
+		if (!editor.selection || Range.isCollapsed(editor.selection)) {
+			return 0;
+		}
+		try {
+			return Editor.string(editor, editor.selection).length;
+		} catch {
+			return 0;
+		}
+	};
+
 	const sendMessage = () => {
 		if (!websocketService) {
 			console.log('websocketService is not defined');
+			return;
+		}
+
+		if (!hasContent(editor)) {
+			return;
+		}
+		if (getCharacterCount(editor) > characterLimit) {
 			return;
 		}
 
@@ -322,34 +351,50 @@ export const ChatTextField: FC<ChatTextFieldProps> = ({
 	};
 
 	const onKeyDown = (e: React.KeyboardEvent) => {
-		const charCount = getCharacterCount(editor) + 1;
+		// Guard IME composition (Japanese / CJK): pressing Enter to confirm
+		// a candidate must never submit the message.
+		const native = e.nativeEvent as KeyboardEvent;
+		if (isComposingRef.current || native.isComposing || native.keyCode === 229) {
+			return;
+		}
 
-		// Send the message when hitting enter.
+		// Always allow modifiers, deletion, and navigation keys.
+		if (
+			e.ctrlKey ||
+			e.metaKey ||
+			e.altKey ||
+			[
+				'Backspace',
+				'Delete',
+				'ArrowLeft',
+				'ArrowRight',
+				'ArrowUp',
+				'ArrowDown',
+				'Home',
+				'End',
+				'Tab',
+				'Escape',
+			].includes(e.key)
+		) {
+			return;
+		}
+
+		// Send the message when hitting Enter (prevent stray </p><p> serialization).
 		if (e.key === 'Enter') {
 			e.preventDefault();
 			sendMessage();
 			return;
 		}
 
-		// Always allow backspace.
-		if (e.key === 'Backspace') {
-			setCharacterCount(charCount - 1);
-			return;
-		}
-
-		// Limit the number of characters.
-		if (charCount + 1 > characterLimit) {
+		// Prevent typing printable characters past the limit (accounting for selected replacement).
+		if (e.key.length === 1 && getCharacterCount(editor) - getSelectedLength() >= characterLimit) {
 			e.preventDefault();
 		}
-
-		setCharacterCount(charCount + 1);
 	};
 
 	const onPaste = (e: React.ClipboardEvent) => {
 		const text = e.clipboardData.getData('text/plain');
-
-		const { length } = text;
-		if (characterCount + length > characterLimit) {
+		if (getCharacterCount(editor) - getSelectedLength() + text.length > characterLimit) {
 			e.preventDefault();
 		}
 	};
@@ -371,11 +416,22 @@ export const ChatTextField: FC<ChatTextFieldProps> = ({
 					characterCount >= characterLimit && styles.maxCharacters,
 				)}
 			>
-				<Slate editor={editor} initialValue={defaultEditorValue}>
+				<Slate
+					editor={editor}
+					initialValue={defaultEditorValue}
+					onChange={() => setCharacterCount(getCharacterCount(editor))}
+				>
 					<Editable
 						className="chat-text-input"
 						onKeyDown={onKeyDown}
 						onPaste={onPaste}
+						onCompositionStart={() => {
+							isComposingRef.current = true;
+						}}
+						onCompositionEnd={() => {
+							isComposingRef.current = false;
+							setCharacterCount(getCharacterCount(editor));
+						}}
 						disabled={!enabled}
 						readOnly={!enabled}
 						renderElement={renderElement}
@@ -383,7 +439,7 @@ export const ChatTextField: FC<ChatTextFieldProps> = ({
 							<DefaultPlaceholder
 								attributes={{
 									...attributes,
-									style: { ...attributes.style, top: '15%' },
+									style: { ...attributes.style, top: '50%', transform: 'translateY(-50%)' },
 								}}
 							>
 								{children}

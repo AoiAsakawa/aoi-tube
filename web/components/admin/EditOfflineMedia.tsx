@@ -132,7 +132,7 @@ export const EditOfflineMedia: FC = () => {
 			</div>
 
 			<div className="input-side">
-				<div className="input-group" style={{ gap: '10px', display: 'flex', alignItems: 'center' }}>
+				<div className="input-group" style={{ gap: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
 					<Upload
 						accept=".mp4,.jpg,.jpeg,.png,.gif,.webp"
 						showUploadList={false}
@@ -170,7 +170,7 @@ export const EditOfflineMedia: FC = () => {
 								muted
 								playsInline
 								style={{
-									maxWidth: '300px',
+									maxWidth: 'min(300px, 100%)',
 									maxHeight: '200px',
 									borderRadius: '8px',
 									border: '1px solid var(--color-panel-border)',
@@ -184,7 +184,7 @@ export const EditOfflineMedia: FC = () => {
 								src={previewUrl}
 								alt={t('admin.layout.editOfflineMedia.previewAlt')}
 								style={{
-									maxWidth: '300px',
+									maxWidth: 'min(300px, 100%)',
 									maxHeight: '200px',
 									borderRadius: '8px',
 									border: '1px solid var(--color-panel-border)',

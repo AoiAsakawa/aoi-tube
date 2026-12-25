@@ -1,8 +1,9 @@
 import { FC } from 'react';
-import { Modal, Button } from 'antd';
-import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import styles from './NsfwWarningModal.module.scss';
+import primStyles from '../../ui/viewer-primitives/ViewerPrimitives.module.scss';
+import { ViewerDialog } from '../../ui/viewer-primitives/ViewerDialog';
+import { ExclamationIcon } from '../../ui/viewer-primitives/ViewerIcons';
 
 interface Props {
 	onConfirm: () => void;
@@ -12,33 +13,35 @@ interface Props {
 export const NsfwWarningModal: FC<Props> = ({ onConfirm, onDecline }) => {
 	const { t } = useTranslation();
 	return (
-		<Modal
-			title={null}
-			open
-			closable={false}
-			footer={null}
-			centered
-			maskClosable={false}
-			className={styles.modal}
-		>
+		<ViewerDialog open closable={false} titleId="nsfw-warning-title" maxWidth={440} className={styles.modal}>
 			<div className={styles.container}>
 				<div className={styles.iconWrapper}>
-					<ExclamationCircleOutlined className={styles.icon} />
+					<ExclamationIcon size={36} className={styles.icon} />
 				</div>
-				<h2 className={styles.title}>{t('modals.nsfwWarning.title')}</h2>
+				<h2 id="nsfw-warning-title" className={styles.title}>
+					{t('modals.nsfwWarning.title')}
+				</h2>
 				<p className={styles.message}>{t('modals.nsfwWarning.message1')}</p>
 				<p className={styles.message}>{t('modals.nsfwWarning.message2')}</p>
 				<div className={styles.buttons}>
-					<Button type="primary" size="large" onClick={onConfirm} className={styles.confirmButton}>
+					<button
+						type="button"
+						onClick={onConfirm}
+						className={`${primStyles.nativeBtn} ${primStyles.nativeBtnPrimary} ${styles.confirmButton}`}
+					>
 						{t('modals.nsfwWarning.confirm')}
-					</Button>
-					<Button size="large" onClick={onDecline} className={styles.declineButton}>
+					</button>
+					<button
+						type="button"
+						onClick={onDecline}
+						className={`${primStyles.nativeBtn} ${styles.declineButton}`}
+					>
 						{t('modals.nsfwWarning.decline')}
-					</Button>
+					</button>
 				</div>
 				<p className={styles.note}>{t('modals.nsfwWarning.note')}</p>
 			</div>
-		</Modal>
+		</ViewerDialog>
 	);
 };
 

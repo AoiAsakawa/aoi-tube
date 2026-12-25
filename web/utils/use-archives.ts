@@ -37,17 +37,21 @@ async function fetchArchives(token: string | null, force = false): Promise<Archi
 	return inflight;
 }
 
-export function useArchives(): {
+export function useArchives(enabled = true): {
 	archives: Archive[];
 	loading: boolean;
 	refresh: () => Promise<void>;
 } {
 	const token = useAccessToken();
-	const cachedForToken = cache && cache.token === token ? cache.archives : null;
+	const cachedForToken = enabled && cache && cache.token === token ? cache.archives : null;
 	const [archives, setArchives] = useState<Archive[]>(cachedForToken ?? []);
-	const [loading, setLoading] = useState(cachedForToken === null);
+	const [loading, setLoading] = useState(enabled && cachedForToken === null);
 
 	useEffect(() => {
+		if (!enabled) {
+			setLoading(false);
+			return () => {};
+		}
 		let mounted = true;
 		if (!(cache && cache.token === token)) {
 			setLoading(true);
@@ -61,15 +65,18 @@ export function useArchives(): {
 		return () => {
 			mounted = false;
 		};
-	}, [token]);
+	}, [token, enabled]);
 
 	// Force a fresh fetch, e.g. after returning from a payment so a newly
 	// purchased archive flips to `purchased: true`.
 	const refresh = useCallback(async () => {
+		if (!enabled) {
+			return;
+		}
 		const list = await fetchArchives(token, true);
 		setArchives(list);
 		setLoading(false);
-	}, [token]);
+	}, [token, enabled]);
 
 	return { archives, loading, refresh };
 }

@@ -7,13 +7,23 @@ import styles from './ArchiveCard.module.scss';
 export type ArchiveCardProps = {
 	archive: Archive;
 	onClick: () => void;
-	// Hero treatment for the newest recording: the list's first card spans two
-	// grid columns with a larger title.
+	// Kept optional for backwards compatibility; list view now uses an equal grid.
 	hero?: boolean;
 };
 
-// Format a duration as H:MM:SS, omitting the hours part when zero, matching
-// the compact timestamps video sites overlay on their previews.
+const PlaySvg: FC = () => (
+	<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+		<path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" />
+	</svg>
+);
+
+const LockSvg: FC = () => (
+	<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+		<path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2Zm-7-3a2 2 0 1 1 4 0v3h-4V7Z" />
+	</svg>
+);
+
+// Format a duration as H:MM:SS, omitting the hours part when zero.
 const formatDuration = (durationSeconds: number): string => {
 	const total = Number.isFinite(durationSeconds) ? Math.max(0, Math.floor(durationSeconds)) : 0;
 	const hours = Math.floor(total / 3600);
@@ -26,28 +36,20 @@ const formatDuration = (durationSeconds: number): string => {
 		: `${paddedMinutes}:${paddedSeconds}`;
 };
 
-// A preview card for a single recorded stream: 16:9 thumbnail (or a themed
-// placeholder), duration badge, title and start date. The whole card is a
-// real <button> so it is keyboard-accessible out of the box.
-export const ArchiveCard: FC<ArchiveCardProps> = ({ archive, onClick, hero = false }) => {
+// Preview card for a recorded stream: 16:9 thumbnail, duration, access badges,
+// title and localized start date/time. Real <button> for keyboard access.
+export const ArchiveCard: FC<ArchiveCardProps> = ({ archive, onClick }) => {
 	const { t, i18n } = useTranslation();
-	// Fall back to the placeholder if the thumbnail image fails to load.
 	const [thumbnailFailed, setThumbnailFailed] = useState(false);
 
 	const startedAt = new Date(archive.startedAt);
 	const startedAtText = Number.isNaN(startedAt.getTime())
 		? ''
-		: // Date AND start time: titles repeat across broadcasts, so the time is
-			// what tells same-day recordings apart.
-			new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(
+		: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(
 				startedAt,
 			);
 	const showThumbnail = !!archive.thumbnail && !thumbnailFailed;
 
-	// Access badges. A purchased paid archive shows an "owned" badge; an
-	// unpurchased paid one shows a lock + price so a buyer on the wrong account
-	// sees it locked (a hint to check which account they are logged in as); an
-	// authenticated-only archive shows a members badge.
 	const isPaid = archive.accessMode === 'paid';
 	const isPurchased = !!archive.purchased;
 	const isMembersOnly = archive.accessMode === 'authenticated';
@@ -56,23 +58,21 @@ export const ArchiveCard: FC<ArchiveCardProps> = ({ archive, onClick, hero = fal
 		: '';
 
 	return (
-		<button
-			type="button"
-			className={hero ? `${styles.card} ${styles.hero}` : styles.card}
-			onClick={onClick}
-		>
-			{/* Decorative: the title below already labels the card. */}
-			<div className={styles.thumbnail} aria-hidden="true">
+		<button type="button" className={styles.card} onClick={onClick}>
+			<div className={styles.thumbnail}>
 				{showThumbnail ? (
 					<img
 						className={styles.thumbnailImage}
 						src={archiveThumbnailURL(archive.id)}
 						alt=""
+						aria-hidden="true"
 						loading="lazy"
 						onError={() => setThumbnailFailed(true)}
 					/>
 				) : (
-					<span className={styles.placeholderGlyph}>▶</span>
+					<span className={styles.placeholderGlyph} aria-hidden="true">
+						<PlaySvg />
+					</span>
 				)}
 				{isPurchased && (
 					<span className={`${styles.badge} ${styles.ownedBadge}`}>
@@ -80,7 +80,10 @@ export const ArchiveCard: FC<ArchiveCardProps> = ({ archive, onClick, hero = fal
 					</span>
 				)}
 				{isPaid && !isPurchased && (
-					<span className={`${styles.badge} ${styles.paidBadge}`}>{`🔒 ${priceText}`}</span>
+					<span className={`${styles.badge} ${styles.paidBadge}`}>
+						<LockSvg />
+						<span>{priceText}</span>
+					</span>
 				)}
 				{isMembersOnly && (
 					<span className={`${styles.badge} ${styles.membersBadge}`}>
@@ -88,7 +91,9 @@ export const ArchiveCard: FC<ArchiveCardProps> = ({ archive, onClick, hero = fal
 					</span>
 				)}
 				<span className={styles.duration}>{formatDuration(archive.durationSeconds)}</span>
-				<span className={styles.playGlyph}>▶</span>
+				<span className={styles.playGlyph} aria-hidden="true">
+					<PlaySvg />
+				</span>
 			</div>
 			<div className={styles.details}>
 				<div className={styles.title}>{archive.title || t('archives.untitled')}</div>

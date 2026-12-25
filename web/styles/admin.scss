@@ -12,8 +12,13 @@
  * to black and lose its meaning entirely.
  */
 :root {
-	--online-color: #52c41a;
-	--offline-color: #999999;
+	--online-color: #22c55e;
+	--offline-color: #8b91a3;
+}
+
+:root[data-theme='light'] {
+	--online-color: #15803d;
+	--offline-color: #6b7280;
 }
 
 /*
@@ -21,25 +26,35 @@
  * dashboard shell). They match the antd Layout siderBg / dark Menu tokens set
  * for both themes in src/App.tsx — change them together if this ever flips.
  */
+.app-container {
+	min-height: 100vh;
+	min-height: 100dvh;
+	background-color: var(--color-panel-bg-deep);
+}
+
 .app-container .side-nav {
 	position: fixed;
 	height: 100vh;
+	height: 100dvh;
 	overflow: auto;
 	z-index: 10;
-	background-color: #1c222e !important;
+	background-color: #14161d !important;
+	border-right: 1px solid #262a35;
 }
 
-.app-container .menu-container {
+.app-container .menu-container,
+.admin-mobile-drawer .menu-container {
 	border-color: transparent;
-	background-color: #1c222e !important;
-	color: #ffffff !important;
+	background-color: #14161d !important;
+	color: #d7dae3 !important;
 }
 
-/* Antd 5 menu styles */
 .app-container .menu-container.ant-menu-dark,
-.app-container .menu-container.ant-menu-dark .ant-menu-sub {
-	background-color: #1c222e !important;
-	color: #ffffff !important;
+.app-container .menu-container.ant-menu-dark .ant-menu-sub,
+.admin-mobile-drawer .menu-container.ant-menu-dark,
+.admin-mobile-drawer .menu-container.ant-menu-dark .ant-menu-sub {
+	background-color: #14161d !important;
+	color: #d7dae3 !important;
 }
 
 .app-container .menu-container .ant-menu-item,
@@ -48,72 +63,95 @@
 .app-container .menu-container .ant-menu-item span,
 .app-container .menu-container .ant-menu-submenu-title span,
 .app-container .menu-container .ant-menu-title-content,
-.app-container .menu-container .ant-menu-title-content a {
-	color: #ffffff !important;
+.app-container .menu-container .ant-menu-title-content a,
+.admin-mobile-drawer .menu-container .ant-menu-item,
+.admin-mobile-drawer .menu-container .ant-menu-submenu-title,
+.admin-mobile-drawer .menu-container .ant-menu-item a,
+.admin-mobile-drawer .menu-container .ant-menu-item span,
+.admin-mobile-drawer .menu-container .ant-menu-submenu-title span,
+.admin-mobile-drawer .menu-container .ant-menu-title-content,
+.admin-mobile-drawer .menu-container .ant-menu-title-content a {
+	color: #d7dae3 !important;
 }
 
 .app-container .menu-container .ant-menu-item:hover,
 .app-container .menu-container .ant-menu-submenu-title:hover,
 .app-container .menu-container .ant-menu-item:hover a,
-.app-container .menu-container .ant-menu-item:hover span {
-	color: #c4b5fd !important;
-	background-color: #2a3140 !important;
+.app-container .menu-container .ant-menu-item:hover span,
+.admin-mobile-drawer .menu-container .ant-menu-item:hover,
+.admin-mobile-drawer .menu-container .ant-menu-submenu-title:hover,
+.admin-mobile-drawer .menu-container .ant-menu-item:hover a,
+.admin-mobile-drawer .menu-container .ant-menu-item:hover span {
+	color: #ffffff !important;
+	background-color: #22252e !important;
 }
 
 .app-container .menu-container .ant-menu-item-selected,
 .app-container .menu-container .ant-menu-item-selected a,
 .app-container .menu-container .ant-menu-item-selected span,
 .app-container .menu-container .ant-menu-item-selected .ant-menu-title-content,
-.app-container .menu-container .ant-menu-item-selected .ant-menu-title-content a {
+.app-container .menu-container .ant-menu-item-selected .ant-menu-title-content a,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected a,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected span,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected .ant-menu-title-content,
+.admin-mobile-drawer .menu-container .ant-menu-item-selected .ant-menu-title-content a {
 	color: #ffffff !important;
 	background-color: #6544e9 !important;
 }
 
 .app-container .menu-container .ant-menu-submenu-arrow,
-.app-container .menu-container .ant-menu-submenu-expand-icon {
-	color: #ffffff !important;
+.app-container .menu-container .ant-menu-submenu-expand-icon,
+.admin-mobile-drawer .menu-container .ant-menu-submenu-arrow,
+.admin-mobile-drawer .menu-container .ant-menu-submenu-expand-icon {
+	color: #a3a8b8 !important;
 }
 
-.app-container .menu-container .ant-menu-sub.ant-menu-inline {
-	background-color: #141924 !important;
+.app-container .menu-container .ant-menu-sub.ant-menu-inline,
+.admin-mobile-drawer .menu-container .ant-menu-sub.ant-menu-inline {
+	background-color: #0f1117 !important;
 }
 
-/* Labels of `type: 'group'` menu sections (e.g. the super chat submenu):
-   muted but readable on the intentionally-dark sider. */
-.app-container .menu-container .ant-menu-item-group-title {
-	color: rgba(255, 255, 255, 0.55) !important;
+.app-container .menu-container .ant-menu-item-group-title,
+.admin-mobile-drawer .menu-container .ant-menu-item-group-title {
+	color: rgba(255, 255, 255, 0.5) !important;
 	font-size: 12px;
 }
 
 .app-container .menu-container .ant-menu-item-icon,
-.app-container .menu-container .anticon {
-	color: #ffffff !important;
+.app-container .menu-container .anticon,
+.admin-mobile-drawer .menu-container .ant-menu-item-icon,
+.admin-mobile-drawer .menu-container .anticon {
+	color: inherit !important;
 }
 
 /* The sidebar brand block is a <span> (demoted from h1 so the page content's
-   AdminPageHeader is the only h1 per view); the explicit bottom margin keeps
-   the gap the UA h1 margin used to provide. */
-.app-container .owncast-title {
+   AdminPageHeader is the only h1 per view). */
+.app-container .owncast-title,
+.admin-mobile-drawer .owncast-title {
 	padding: 1rem;
 	padding-bottom: 4px;
 	display: flex;
 	flex-direction: row;
-	justify-content: center;
+	justify-content: flex-start;
 	align-items: center;
-	margin: 0 0 21px;
+	gap: 0.75rem;
+	margin: 0 0 16px;
 }
 
-.app-container .owncast-title .logo-container {
-	background-color: var(--theme-color-palette-4);
-	padding: 4px;
+.app-container .owncast-title .logo-container,
+.admin-mobile-drawer .owncast-title .logo-container {
+	flex-shrink: 0;
+	background-color: #fff;
+	padding: 3px;
 	border-radius: 9999px;
-	width: 60px;
-	height: 60px;
+	width: 44px;
+	height: 44px;
 	overflow: hidden;
 }
 
-/* The operator-configured logo image fills the round badge. */
-.app-container .owncast-title .logo-container img {
+.app-container .owncast-title .logo-container img,
+.admin-mobile-drawer .owncast-title .logo-container img {
 	display: block;
 	width: 100%;
 	height: 100%;
@@ -121,40 +159,27 @@
 	border-radius: 9999px;
 }
 
-.app-container .owncast-title .title-label {
+.app-container .owncast-title .title-label,
+.admin-mobile-drawer .owncast-title .title-label {
 	display: inline-block;
-	margin-left: 1rem;
-	color: var(--theme-color-palette-4);
-	font-size: 1.05rem;
-	font-weight: 500;
-	text-transform: uppercase;
-	line-height: normal;
-	letter-spacing: 0.08em;
+	color: #f1f2f6;
+	font-size: 0.95rem;
+	font-weight: 600;
+	line-height: 1.3;
 }
 
 .app-container .layout-main {
 	margin-left: 240px;
+	min-height: 100vh;
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	background-color: var(--color-panel-bg-deep);
 }
 
-/* Below antd's lg breakpoint the sider collapses to zero width (see
-   MainLayout's breakpoint/collapsedWidth props); drop the fixed offset so the
-   content gets the full viewport instead of a 240px dead gutter. The expanded
-   sider overlays content via its fixed positioning + z-index. */
 @media (max-width: 991.98px) {
 	.app-container .layout-main {
 		margin-left: 0;
-	}
-
-	/* The zero-width trigger is rendered outside the collapsed (0px-wide)
-	   sider box; the rail's own overflow:auto was clipping it into an
-	   unclickable sliver. Let the trigger overflow and scroll the menu via
-	   the sider's inner children container instead. */
-	.app-container .side-nav {
-		overflow: visible;
-	}
-	.app-container .side-nav .ant-layout-sider-children {
-		overflow-y: auto;
-		height: 100vh;
 	}
 }
 
@@ -163,37 +188,54 @@
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: nowrap;
 	gap: 0.75rem;
-	padding: 0.5rem 1rem;
-	/* Stays visible while scrolling long settings pages so the stream title,
-	   theme toggle and online status remain reachable. Below the zero-width
-	   sider trigger (1100) but above page content. */
+	padding: 0.55rem 1.25rem;
+	min-height: 56px;
 	position: sticky;
 	top: 0;
 	z-index: 100;
-	/* Theme-flipping surface token (dark by default, flips with data-theme). */
 	background-color: var(--color-panel-bg);
 	border-bottom: 1px solid var(--color-panel-border-soft);
 }
 
-.app-container .main-content-container {
-	/* Theme-flipping surface token (dark by default, flips with data-theme). */
-	background-color: var(--color-panel-bg-alt);
-	padding: 2em 3em 3em;
-	min-width: 50vw;
+.app-container .layout-header-left,
+.app-container .layout-header-right {
+	flex-shrink: 0;
 }
 
-/* Phones: the desktop gutters eat most of the narrow viewport. The antd Row
-   gutters (negative margins) and fixed-width fields can poke a few px past
-   the viewport, which turns into a page-wide horizontal scrollbar. */
+@media (max-width: 767.98px) {
+	.app-container .layout-header {
+		flex-wrap: wrap;
+		padding: 0.5rem 0.75rem;
+		gap: 0.5rem;
+	}
+
+	.app-container .global-stream-title-container {
+		order: 10;
+		flex: 1 0 100%;
+		padding-top: 0;
+	}
+
+	.app-container .global-stream-title-container .textfield-with-submit-container,
+	.app-container .global-stream-title-container .textfield-with-submit-container .input-side {
+		width: 100%;
+	}
+}
+
+.app-container .main-content-container {
+	background-color: var(--color-panel-bg-deep);
+	padding: 1.75rem 2.25rem 2.5rem;
+	flex: 1 0 auto;
+	min-width: 0;
+}
+
 @media (max-width: 767.98px) {
 	.app-container .main-content-container {
-		padding: 1.25em 1em 2.5em;
+		padding: 1rem 0.75rem 2rem;
 		overflow-x: hidden;
 	}
 
-	/* The video variants table is wider than a phone; scroll it inside its
-	   own module instead of the whole page. */
 	.app-container .variants-table-module {
 		overflow-x: auto;
 	}
@@ -230,6 +272,9 @@
 
 .app-container .footer-container {
 	text-align: center;
+	background-color: var(--color-panel-bg);
+	border-top: 1px solid var(--color-panel-border-soft);
+	padding: 1rem;
 }
 
 .app-container .online-status-indicator {
@@ -295,17 +340,28 @@
 	justify-content: center;
 	align-items: center;
 	margin-bottom: 0;
+	width: min(420px, 100%);
+}
+
+.global-stream-title-container .textfield-with-submit-container .textfield-component {
+	width: 100%;
+	min-width: 0;
+}
+
+.global-stream-title-container .textfield-with-submit-container .textfield-component .input-side {
+	width: 100%;
 }
 
 .global-stream-title-container .textfield-with-submit-container .input-side {
-	width: 400px;
-	border: 1px solid rgba(120, 113, 255, 0.5);
-	border-radius: 0.75rem;
+	width: 100%;
+	border: 1px solid var(--color-field-border);
+	border-radius: 8px;
 }
 
 @media (max-width: 800px) {
+	.global-stream-title-container .textfield-with-submit-container,
 	.global-stream-title-container .textfield-with-submit-container .input-side {
-		width: auto;
+		width: 100%;
 	}
 }
 
@@ -880,24 +936,46 @@
 }
 
 .home-container .ant-card-small > .ant-card-head {
-	/* Subdued panel header (was a loud brand-purple bar with white text). The
-	   panel tokens flip with data-theme, so one rule covers both admin themes;
-	   the brand purple survives only as a slim left accent. */
-	background-color: var(--color-panel-bg-alt);
+	background-color: var(--color-panel-bg);
 	color: var(--color-panel-text);
-	border-left: 3px solid var(--theme-color-action);
+	border-bottom: 1px solid var(--color-panel-border-soft);
 	font-weight: 600;
 }
 
-/* Card, table-header and default-button backgrounds are provided by antd's
-   ConfigProvider theme (dark/light algorithm) — do not pin them here. */
-.home-container .ant-card-body {
-	border-radius: var(--theme-rounded-corners);
+.home-container .ant-statistic-content {
+	font-variant-numeric: tabular-nums;
 }
 
-/* Soft elevation for admin cards: backgrounds/borders stay with the antd
-   theme, only depth is added so panels separate from the flat page. */
+.stream-kv-list {
+	margin: 0;
+	display: grid;
+	grid-template-columns: minmax(110px, auto) 1fr;
+	gap: 0.6rem 1rem;
+	font-size: 0.9rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.stream-kv-list dt {
+	color: var(--color-panel-text-muted);
+	font-weight: 500;
+}
+
+.stream-kv-list dd {
+	margin: 0;
+	color: var(--color-panel-text);
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.stream-kv-divider {
+	border: 0;
+	border-top: 1px solid var(--color-panel-border-soft);
+	margin: 0.85rem 0;
+}
+
 .app-container .main-content-container .ant-card {
+	background-color: var(--color-panel-bg);
+	border: 1px solid var(--color-panel-border-soft);
 	box-shadow: var(--shadow-card);
 }
 
@@ -908,7 +986,11 @@
 }
 
 .home-container .outbound-details {
-	margin-bottom: 1em;
+	margin-bottom: 0;
+}
+
+.logs-section {
+	margin-top: 1.5rem;
 }
 
 .offline-content .list-section {

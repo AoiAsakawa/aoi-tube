@@ -1,6 +1,4 @@
-import { Dropdown, Button } from 'antd';
 import classnames from 'classnames';
-
 import { FC, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -14,37 +12,19 @@ import {
 	useAppState,
 } from '../../stores/zustand-store';
 import styles from './UserDropdown.module.scss';
+import primStyles from '../../ui/viewer-primitives/ViewerPrimitives.module.scss';
 import { ComponentError } from '../../ui/ComponentError/ComponentError';
-
-// Lazy loaded components
-
-const CaretDownOutlined = dynamic(() => import('@ant-design/icons/CaretDownOutlined'), {
-	ssr: false,
-});
-
-const EditOutlined = dynamic(() => import('@ant-design/icons/EditOutlined'), {
-	ssr: false,
-});
-
-const LockOutlined = dynamic(() => import('@ant-design/icons/LockOutlined'), {
-	ssr: false,
-});
-
-const HistoryOutlined = dynamic(() => import('@ant-design/icons/HistoryOutlined'), {
-	ssr: false,
-});
-
-const MessageOutlined = dynamic(() => import('@ant-design/icons/MessageOutlined'), {
-	ssr: false,
-});
-
-const LogoutOutlined = dynamic(() => import('@ant-design/icons/LogoutOutlined'), {
-	ssr: false,
-});
-
-const UserOutlined = dynamic(() => import('@ant-design/icons/UserOutlined'), {
-	ssr: false,
-});
+import { ViewerMenu, ViewerMenuItem } from '../../ui/viewer-primitives/ViewerMenu';
+import {
+	CaretDownIcon,
+	EditIcon,
+	HistoryIcon,
+	LockIcon,
+	LogoutIcon,
+	MessageIcon,
+	UserIcon,
+} from '../../ui/viewer-primitives/ViewerIcons';
+import { LazyAntdBoundary } from '../../../src/LazyAntdBoundary';
 
 const Modal = dynamic(() => import('../../ui/Modal/Modal').then(mod => mod.Modal), {
 	ssr: false,
@@ -52,16 +32,12 @@ const Modal = dynamic(() => import('../../ui/Modal/Modal').then(mod => mod.Modal
 
 const NameChangeModal = dynamic(
 	() => import('../../modals/NameChangeModal/NameChangeModal').then(mod => mod.NameChangeModal),
-	{
-		ssr: false,
-	},
+	{ ssr: false },
 );
 
 const AuthModal = dynamic(
 	() => import('../../modals/AuthModal/AuthModal').then(mod => mod.AuthModal),
-	{
-		ssr: false,
-	},
+	{ ssr: false },
 );
 
 const PurchaseHistoryModal = dynamic(
@@ -69,9 +45,7 @@ const PurchaseHistoryModal = dynamic(
 		import('../../modals/PurchaseHistoryModal/PurchaseHistoryModal').then(
 			mod => mod.PurchaseHistoryModal,
 		),
-	{
-		ssr: false,
-	},
+	{ ssr: false },
 );
 
 export type UserDropdownProps = {
@@ -96,27 +70,13 @@ export const UserDropdown: FC<UserDropdownProps> = ({
 	const appState = useAppState();
 
 	const toggleChatVisibility = () => {
-		// If we don't support the hide chat option then don't do anything.
 		if (!showHideChatOption) {
 			return;
 		}
-
 		setChatToggleVisible(!chatToggleVisible);
 	};
 
-	const handleChangeName = () => {
-		setShowNameChangeModal(true);
-	};
-
-	// Register keyboard shortcut for the space bar to toggle playback
-	useHotkeys(
-		'c',
-		toggleChatVisibility,
-		{
-			enableOnContentEditable: false,
-		},
-		[chatToggleVisible],
-	);
+	useHotkeys('c', toggleChatVisibility, { enableOnContentEditable: false }, [chatToggleVisible]);
 
 	const currentUser = useCurrentUser();
 	const chatAuthenticated = useChatAuthenticated();
@@ -126,37 +86,31 @@ export const UserDropdown: FC<UserDropdownProps> = ({
 
 	const { displayName } = currentUser;
 	const rawUsername = defaultUsername || displayName;
-	// Guest-explicit identity: an unauthenticated viewer has an auto-assigned
-	// name, so label it as a guest rather than presenting it like a real
-	// account. Logging in (the "auth" menu item) upgrades it to a persistent
-	// account that also carries paid-archive purchases across devices.
 	const username = chatAuthenticated
 		? rawUsername
 		: t('ui.userMenu.guestName', { name: rawUsername });
 
-	// Logging out drops the local chat identity: the access token is removed
-	// and a fresh anonymous user is registered on reload.
 	const handleLogout = () => {
 		window.localStorage.removeItem('accessToken');
 		window.location.reload();
 	};
 
-	const menuItems = [
+	const menuItems: ViewerMenuItem[] = [
 		{
 			key: '0',
-			icon: <EditOutlined />,
+			icon: <EditIcon size={15} />,
 			label: t('ui.userMenu.changeName'),
-			onClick: () => handleChangeName(),
+			onClick: () => setShowNameChangeModal(true),
 		},
 		{
 			key: '1',
-			icon: <LockOutlined />,
+			icon: <LockIcon size={15} />,
 			label: t('ui.userMenu.auth'),
 			onClick: () => setShowAuthModal(true),
 		},
 		{
 			key: 'purchases',
-			icon: <HistoryOutlined />,
+			icon: <HistoryIcon size={15} />,
 			label: t('ui.userMenu.purchases'),
 			onClick: () => setShowPurchasesModal(true),
 		},
@@ -164,7 +118,7 @@ export const UserDropdown: FC<UserDropdownProps> = ({
 			? [
 					{
 						key: '3',
-						icon: <MessageOutlined />,
+						icon: <MessageIcon size={15} />,
 						label: chatToggleVisible ? t('ui.userMenu.hideChat') : t('ui.userMenu.showChat'),
 						onClick: () => toggleChatVisibility(),
 					},
@@ -172,11 +126,13 @@ export const UserDropdown: FC<UserDropdownProps> = ({
 			: []),
 		{
 			key: 'logout',
-			icon: <LogoutOutlined />,
+			icon: <LogoutIcon size={15} />,
 			label: t('ui.userMenu.logout'),
 			onClick: () => handleLogout(),
 		},
 	];
+
+	const anyModalOpen = showNameChangeModal || showAuthModal || showPurchasesModal;
 
 	return (
 		<ErrorBoundary
@@ -188,37 +144,57 @@ export const UserDropdown: FC<UserDropdownProps> = ({
 				/>
 			)}
 		>
-			<div className={styles.root}>
-				<Dropdown menu={{ items: menuItems }} trigger={['click']}>
-					<Button id={id} type="primary" icon={<UserOutlined className={styles.userIcon} />}>
-						<span
-							className={classnames([
-								styles.username,
-								hideTitleOnMobile && styles.hideTitleOnMobile,
-							])}
-						>
-							{username}
-						</span>
-						<CaretDownOutlined />
-					</Button>
-				</Dropdown>
-				<Modal
-					title={t('ui.userMenu.changeName')}
-					open={showNameChangeModal}
-					handleCancel={() => setShowNameChangeModal(false)}
-				>
-					<NameChangeModal />
-				</Modal>
-				<Modal title={t('ui.userMenu.auth')} open={showAuthModal} handleCancel={() => setShowAuthModal(false)}>
-					<AuthModal />
-				</Modal>
-				<Modal
-					title={t('purchases.title')}
-					open={showPurchasesModal}
-					handleCancel={() => setShowPurchasesModal(false)}
-				>
-					<PurchaseHistoryModal />
-				</Modal>
+			<div className={styles.root} id={id}>
+				<ViewerMenu
+					items={menuItems}
+					triggerClassName={classnames(primStyles.nativeBtn, primStyles.nativeBtnPrimary)}
+					triggerAriaLabel={username}
+					trigger={
+						<>
+							<UserIcon size={16} className={styles.userIcon} />
+							<span
+								className={classnames([
+									styles.username,
+									hideTitleOnMobile && styles.hideTitleOnMobile,
+								])}
+							>
+								{username}
+							</span>
+							<CaretDownIcon size={14} />
+						</>
+					}
+				/>
+				{anyModalOpen && (
+					<LazyAntdBoundary>
+						{showNameChangeModal && (
+							<Modal
+								title={t('ui.userMenu.changeName')}
+								open={showNameChangeModal}
+								handleCancel={() => setShowNameChangeModal(false)}
+							>
+								<NameChangeModal />
+							</Modal>
+						)}
+						{showAuthModal && (
+							<Modal
+								title={t('ui.userMenu.auth')}
+								open={showAuthModal}
+								handleCancel={() => setShowAuthModal(false)}
+							>
+								<AuthModal />
+							</Modal>
+						)}
+						{showPurchasesModal && (
+							<Modal
+								title={t('purchases.title')}
+								open={showPurchasesModal}
+								handleCancel={() => setShowPurchasesModal(false)}
+							>
+								<PurchaseHistoryModal />
+							</Modal>
+						)}
+					</LazyAntdBoundary>
+				)}
 			</div>
 		</ErrorBoundary>
 	);

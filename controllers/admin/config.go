@@ -18,6 +18,7 @@ import (
 	"github.com/aoiasakawa/aoitube/core"
 	"github.com/aoiasakawa/aoitube/core/chat"
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/core/media"
 	"github.com/aoiasakawa/aoitube/core/user"
 	"github.com/aoiasakawa/aoitube/core/webhooks"
 	"github.com/aoiasakawa/aoitube/models"
@@ -335,6 +336,9 @@ func SetLogo(w http.ResponseWriter, r *http.Request) {
 	if err := data.SetLogoUniquenessString(shortid.MustGenerate()); err != nil {
 		log.Error("Error saving logo uniqueness string: ", err)
 	}
+	if _, err := media.OptimizePublicImage(utils.ValidatedFfmpegPath(data.GetFfMpegPath()), imgPath, "logo"); err != nil {
+		log.Debugf("logo optimize skipped: %v", err)
+	}
 
 	// Update Fediverse followers about this change.
 	if err := outbox.UpdateFollowersWithAccountUpdates(); err != nil {
@@ -365,6 +369,7 @@ func SetLivePoster(w http.ResponseWriter, r *http.Request) {
 
 	// An empty value resets to the built-in "LIVE" placeholder.
 	if value == "" {
+		media.ClearAsset("poster")
 		if err := data.SetLivePosterPath(""); err != nil {
 			controllers.WriteSimpleResponse(w, false, err.Error())
 			return
@@ -388,6 +393,9 @@ func SetLivePoster(w http.ResponseWriter, r *http.Request) {
 	if err := data.SetLivePosterPath("live-poster" + extension); err != nil {
 		controllers.WriteSimpleResponse(w, false, err.Error())
 		return
+	}
+	if _, err := media.OptimizePublicImage(utils.ValidatedFfmpegPath(data.GetFfMpegPath()), imgPath, "poster"); err != nil {
+		log.Debugf("poster optimize skipped: %v", err)
 	}
 
 	controllers.WriteSimpleResponse(w, true, "changed")
@@ -542,6 +550,13 @@ func SetOfflineMedia(w http.ResponseWriter, r *http.Request) {
 	if err := data.SetOfflineMediaUniquenessString(shortid.MustGenerate()); err != nil {
 		log.Error("Error saving offline media uniqueness string: ", err)
 	}
+	if mediaType == "image" {
+		if _, err := media.OptimizePublicImage(utils.ValidatedFfmpegPath(data.GetFfMpegPath()), path, "offline"); err != nil {
+			log.Debugf("offline media optimize skipped: %v", err)
+		}
+	} else {
+		media.ClearAsset("offline")
+	}
 
 	controllers.WriteSimpleResponse(w, true, "changed")
 }
@@ -556,6 +571,7 @@ func ResetOfflineMedia(w http.ResponseWriter, r *http.Request) {
 	if previous != "" {
 		_ = os.Remove(filepath.Join("data", previous))
 	}
+	media.ClearAsset("offline")
 
 	if err := data.SetOfflineMediaPath(""); err != nil {
 		controllers.WriteSimpleResponse(w, false, err.Error())
@@ -639,6 +655,9 @@ func SetNotificationThumbnail(w http.ResponseWriter, r *http.Request) {
 	if err := data.SetNotificationThumbnailUniquenessString(shortid.MustGenerate()); err != nil {
 		log.Error("Error saving notification thumbnail uniqueness string: ", err)
 	}
+	if _, err := media.OptimizePublicImage(utils.ValidatedFfmpegPath(data.GetFfMpegPath()), path, "notification"); err != nil {
+		log.Debugf("notification thumbnail optimize skipped: %v", err)
+	}
 
 	controllers.WriteSimpleResponse(w, true, "changed")
 }
@@ -653,6 +672,7 @@ func ResetNotificationThumbnail(w http.ResponseWriter, r *http.Request) {
 	if previous != "" {
 		_ = os.Remove(filepath.Join("data", previous))
 	}
+	media.ClearAsset("notification")
 
 	if err := data.SetNotificationThumbnailPath(""); err != nil {
 		controllers.WriteSimpleResponse(w, false, err.Error())

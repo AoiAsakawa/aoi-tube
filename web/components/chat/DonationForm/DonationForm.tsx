@@ -1,3 +1,4 @@
+import '../../../src/polyfills';
 import React, { FC, useState, useEffect, FormEvent } from 'react';
 import {
 	Button,

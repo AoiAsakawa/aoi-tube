@@ -1,5 +1,5 @@
-import { Alert, Button } from 'antd';
 import { FC } from 'react';
+import styles from '../viewer-primitives/ViewerPrimitives.module.scss';
 
 export type ComponentErrorProps = {
 	message?: string;
@@ -15,60 +15,41 @@ const openBugReport = () => {
 	);
 };
 
-const ErrorContent = ({
-	message,
-	componentName,
-	details,
-	canRetry,
-}: {
-	message: string;
-	componentName: string;
-	details: string;
-	canRetry: boolean;
-}) => (
-	<div>
-		<p>
-			There was an unexpected error. It would be appreciated if you would report this so it can be
-			fixed in the future.
-		</p>
-		{!!canRetry && (
-			<p>You may optionally retry, however functionality might not work as expected.</p>
-		)}
-		<code>
-			<div>{message && `Error: ${message}`}</div>
-			<div>Component: {componentName}</div>
-			<div>{details && details}</div>
-		</code>
-	</div>
-);
-
 export const ComponentError: FC<ComponentErrorProps> = ({
 	message,
 	componentName,
 	details,
 	retryFunction,
 }: ComponentErrorProps) => (
-	<Alert
-		message="Error"
-		showIcon
-		description=<ErrorContent
-			message={message}
-			details={details}
-			componentName={componentName}
-			canRetry={!!retryFunction}
-		/>
-		type="error"
-		action={
-			<>
-				{retryFunction && (
-					<Button ghost size="small" onClick={retryFunction}>
-						Retry
-					</Button>
-				)}
-				<Button ghost size="small" danger onClick={openBugReport}>
-					Report Error
-				</Button>
-			</>
-		}
-	/>
+	<div className={styles.alertBox} role="alert">
+		<div>
+			<div className={styles.alertTitle}>Error</div>
+			<p>
+				There was an unexpected error. It would be appreciated if you would report this so it can be
+				fixed in the future.
+			</p>
+			{!!retryFunction && (
+				<p>You may optionally retry, however functionality might not work as expected.</p>
+			)}
+			<code>
+				<div>{message && `Error: ${message}`}</div>
+				<div>Component: {componentName}</div>
+				<div>{details && details}</div>
+			</code>
+		</div>
+		<div className={styles.alertActions}>
+			{retryFunction && (
+				<button type="button" className={styles.nativeBtn} onClick={retryFunction}>
+					Retry
+				</button>
+			)}
+			<button
+				type="button"
+				className={`${styles.nativeBtn} ${styles.nativeBtnDanger}`}
+				onClick={openBugReport}
+			>
+				Report Error
+			</button>
+		</div>
+	</div>
 );

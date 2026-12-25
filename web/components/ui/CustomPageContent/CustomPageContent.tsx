@@ -1,4 +1,5 @@
 import { FC } from 'react';
+import '../../../styles/prose.scss';
 import styles from './CustomPageContent.module.scss';
 
 export type CustomPageContentProps = {
@@ -6,7 +7,10 @@ export type CustomPageContentProps = {
 };
 
 export const CustomPageContent: FC<CustomPageContentProps> = ({ content }) => (
-	<div id="custom-page-content">
-		<div className={styles.customPageContent} dangerouslySetInnerHTML={{ __html: content }} />
+	<div id="custom-page-content" className={styles.wrap}>
+		<div
+			className={`markdownProse ${styles.customPageContent}`}
+			dangerouslySetInnerHTML={{ __html: content }}
+		/>
 	</div>
 );

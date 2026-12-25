@@ -32,6 +32,8 @@ var _onlineCleanupTicker *time.Ticker
 
 var _currentBroadcast *models.CurrentBroadcast
 
+var _currentWebRTCGen uint64
+
 var _onlineTimerCancelFunc context.CancelFunc
 
 var _lastNotified *time.Time
@@ -87,15 +89,18 @@ func setStreamAsConnected(rtmpOut *io.PipeReader) {
 	}
 
 	// Feed the transcoder directly unless WebRTC is enabled, in which case the
-	// RTMP stream is teed so the WebRTC media pipeline gets its own copy without
-	// ever back-pressuring the HLS transcoder. Reload first so a stale enabled
-	// flag can't start the pipeline after WebRTC was disabled.
+	// RTMP stream is teed into the WebRTC GOP cache without starting FFmpeg
+	// until a viewer actually connects (zero idle WebRTC CPU).
 	transcoderStdin := rtmpOut
 	webrtcSFU := webrtc.GetSFU()
 	webrtcSFU.ReloadConfig()
+	_currentWebRTCGen = 0
 	if data.GetWebRTCEnabled() {
-		log.Infoln("WebRTC enabled: teeing RTMP stream to the WebRTC media pipeline")
-		transcoderStdin = startWebRTCMediaTee(rtmpOut)
+		ffmpegPath := utils.ValidatedFfmpegPath(data.GetFfMpegPath())
+		gen := webrtcSFU.BeginBroadcast(ffmpegPath)
+		_currentWebRTCGen = gen
+		log.Infoln("WebRTC enabled (on-demand): teeing RTMP stream to GOP cache")
+		transcoderStdin = startWebRTCMediaTee(rtmpOut, gen)
 	}
 
 	go func() {
@@ -173,11 +178,18 @@ func SetStreamAsDisconnected() {
 	rtmp.Disconnect()
 
 	// WebRTC viewers get the same end-of-stream clip that HLS viewers see
-	// appended to their playlists; the SFU tears down after it plays out (in
-	// the background — this path must not block). With no viewers or no
-	// pipeline it degrades to an immediate stop.
-	go webrtc.GetSFU().PlayEndClipAndStop(
-		utils.ValidatedFfmpegPath(data.GetFfMpegPath()), offlineFilePath)
+	// appended to their playlists; when no viewers are connected no FFmpeg is
+	// spawned. Targeting _currentWebRTCGen prevents an old disconnect from
+	// tearing down a newly started broadcast session.
+	webrtcGen := _currentWebRTCGen
+	_currentWebRTCGen = 0
+	if webrtcGen > 0 {
+		go webrtc.GetSFU().PlayEndClipAndStopForGeneration(
+			webrtcGen, utils.ValidatedFfmpegPath(data.GetFfMpegPath()), offlineFilePath)
+	} else {
+		go webrtc.GetSFU().PlayEndClipAndStop(
+			utils.ValidatedFfmpegPath(data.GetFfMpegPath()), offlineFilePath)
+	}
 
 	// Finalize the VOD recording (adds #EXT-X-ENDLIST + manifest) if one was
 	// being captured. No-op when recording was not active. Every recording

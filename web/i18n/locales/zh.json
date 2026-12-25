@@ -26,7 +26,10 @@
 			"language": "语言",
 			"toggleTheme": "切换主题",
 			"login": "登录",
-			"home": "首页"
+			"home": "首页",
+			"themeSystem": "跟随系统",
+			"themeDark": "深色",
+			"themeLight": "浅色"
 		},
 		"noscript": {
 			"poweredByPrefix": "本网站由",
@@ -84,11 +87,17 @@
 		},
 		"tabs": {
 			"about": "简介",
-			"followers": "关注者"
+			"followers": "关注者",
+			"chat": "聊天",
+			"archives": "往期录像"
 		},
 		"modals": {
 			"browserNotifications": "浏览器通知",
 			"followName": "关注{{name}}"
+		},
+		"actions": {
+			"followStream": "关注此直播",
+			"notifyWhenLive": "开播时通知"
 		}
 	},
 	"video": {
@@ -128,7 +137,9 @@
 			"quality": "画质",
 			"playbackSpeed": "播放速度",
 			"normalSpeed": "正常",
-			"fullscreen": "全屏"
+			"fullscreen": "全屏",
+			"seek": "播放进度",
+			"closeMenu": "关闭"
 		}
 	},
 	"chat": {
@@ -1722,7 +1733,9 @@
 				"themeToggle": "切换主题",
 				"language": "语言",
 				"aboutAoiTube": "关于 AoiTube（v{{version}}）",
-				"viewSite": "查看网站"
+				"viewSite": "查看网站",
+				"openMenu": "打开菜单",
+				"closeMenu": "关闭菜单"
 			},
 			"offline": {
 				"broadcastSoftware": "使用直播软件",

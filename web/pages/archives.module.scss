@@ -1,11 +1,10 @@
-// Responsive card grid for the archive list; cards flow into as many
-// 300px-minimum columns as fit the PageShell content width. min(300px, 100%)
-// keeps the track from forcing horizontal overflow on ultra-narrow phones
-// (PageShell leaves ~288px of content at a 320px viewport).
+// Equal 16:9 card grid for the archive list. min(280px, 100%) prevents
+// horizontal overflow on ultra-narrow viewports.
 .grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-	gap: 20px;
+	grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+	gap: 18px;
+	align-items: start;
 }
 
 // Broadcast metadata chips (start date+time / length / rendition) shown above
@@ -19,24 +18,18 @@
 
 .replayMetaItem {
 	padding: 3px 10px;
-	border-radius: var(--radius-pill);
+	border-radius: var(--radius-sm);
 	background: var(--color-chip-bg);
+	border: 1px solid var(--color-panel-border-soft);
 	color: var(--color-panel-text-muted);
 	font-size: 0.8rem;
 	font-weight: 600;
-}
-
-// Hero slot: the newest recording spans two columns on wide screens (list
-// view only — the replay page's "more archives" strip opts out).
-@media (min-width: 900px) {
-	.grid:not(.gridNoHero) > *:first-child {
-		grid-column: span 2;
-	}
+	font-variant-numeric: tabular-nums;
 }
 
 // Loading skeletons shaped like the archive cards.
 .skeletonCard {
-	border-radius: var(--radius-lg);
+	border-radius: var(--theme-rounded-corners);
 	border: 1px solid var(--color-panel-border-soft);
 	background: var(--color-panel-bg);
 	padding: 0 0 12px;

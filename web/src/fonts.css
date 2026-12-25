@@ -1,10 +1,8 @@
 /*
- * Font CSS variables, formerly provided by next/font/google in pages/_app.tsx.
- * The actual @font-face rules are loaded from @fontsource packages in the entry
- * modules; here we only expose the family names as the CSS variables that
- * styles/variables.css consumes (--font-aoitube-body / --font-aoitube-display).
+ * Font CSS variables consumed by styles/variables.css (--font-aoitube-body /
+ * --font-aoitube-display). Inter Variable serves Latin glyphs; Japanese text
+ * falls through directly to the OS CJK system stack without shipping Poppins.
  */
 :root {
 	--font-inter: 'Inter Variable';
-	--font-poppins: 'Poppins';
 }

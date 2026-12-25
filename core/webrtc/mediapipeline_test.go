@@ -11,7 +11,7 @@ import (
 )
 
 func TestListenRTPAssignsDistinctPorts(t *testing.T) {
-	p, err := newMediaPipeline()
+	p, err := newMediaPipeline(nil, nil)
 	if err != nil {
 		t.Fatalf("newMediaPipeline: %v", err)
 	}
@@ -26,7 +26,7 @@ func TestListenRTPAssignsDistinctPorts(t *testing.T) {
 }
 
 func TestFfmpegArgsContainCodecsAndPorts(t *testing.T) {
-	p, err := newMediaPipeline()
+	p, err := newMediaPipeline(nil, nil)
 	if err != nil {
 		t.Fatalf("newMediaPipeline: %v", err)
 	}

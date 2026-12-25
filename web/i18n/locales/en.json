@@ -26,7 +26,10 @@
 			"language": "Language",
 			"toggleTheme": "Toggle theme",
 			"login": "Log in",
-			"home": "Home"
+			"home": "Home",
+			"themeSystem": "System",
+			"themeDark": "Dark",
+			"themeLight": "Light"
 		},
 		"noscript": {
 			"poweredByPrefix": "This site is powered by",
@@ -84,11 +87,17 @@
 		},
 		"tabs": {
 			"about": "About",
-			"followers": "Followers"
+			"followers": "Followers",
+			"chat": "Chat",
+			"archives": "Past streams"
 		},
 		"modals": {
 			"browserNotifications": "Browser Notifications",
 			"followName": "Follow {{name}}"
+		},
+		"actions": {
+			"followStream": "Follow this stream",
+			"notifyWhenLive": "Notify when live"
 		}
 	},
 	"video": {
@@ -128,7 +137,9 @@
 			"quality": "Quality",
 			"playbackSpeed": "Playback speed",
 			"normalSpeed": "Normal",
-			"fullscreen": "Fullscreen"
+			"fullscreen": "Fullscreen",
+			"seek": "Seek",
+			"closeMenu": "Close"
 		}
 	},
 	"chat": {
@@ -1722,7 +1733,9 @@
 				"themeToggle": "Toggle theme",
 				"language": "Language",
 				"aboutAoiTube": "About AoiTube (v{{version}})",
-				"viewSite": "View Site"
+				"viewSite": "View Site",
+				"openMenu": "Open menu",
+				"closeMenu": "Close menu"
 			},
 			"offline": {
 				"broadcastSoftware": "Use broadcasting software",

@@ -119,6 +119,43 @@ export default tseslint.config(
 		},
 	},
 
+	// Viewer initial-graph antd-free guard (prevents Ant Design runtime from
+	// leaking back into the public viewer's first-load bundle).
+	{
+		files: [
+			'components/layouts/**/*.{ts,tsx}',
+			'components/ui/Header/**/*.{ts,tsx}',
+			'components/ui/OfflineBanner/**/*.{ts,tsx}',
+			'components/ui/Footer/**/*.{ts,tsx}',
+			'components/ui/CookieConsent/**/*.{ts,tsx}',
+			'components/ui/ComponentError/**/*.{ts,tsx}',
+			'components/ui/NotifyReminderPopup/**/*.{ts,tsx}',
+			'components/ui/Content/**/*.{ts,tsx}',
+			'components/ui/viewer-primitives/**/*.{ts,tsx}',
+			'components/action-buttons/**/*.{ts,tsx}',
+			'components/common/UserDropdown/**/*.{ts,tsx}',
+			'components/modals/NsfwWarningModal/**/*.{ts,tsx}',
+			'components/modals/SocialAuthRequiredModal/**/*.{ts,tsx}',
+			'src/ViewerApp.tsx',
+			'src/mainViewer.tsx',
+		],
+		ignores: ['**/*.stories.*', '**/*.test.*'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['antd', 'antd/*', '@ant-design/*', 'rc-*'],
+							message:
+								'Keep the viewer initial graph antd-free. Use viewer-primitives or LazyAntdBoundary.',
+						},
+					],
+				},
+			],
+		},
+	},
+
 	// 除外設定
 	{
 		ignores: [

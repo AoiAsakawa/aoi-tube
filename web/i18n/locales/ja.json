@@ -26,7 +26,10 @@
 			"language": "言語",
 			"toggleTheme": "テーマ切替",
 			"login": "ログイン",
-			"home": "ホームへ"
+			"home": "ホームへ",
+			"themeSystem": "システム設定",
+			"themeDark": "ダーク",
+			"themeLight": "ライト"
 		},
 		"noscript": {
 			"poweredByPrefix": "このサイトは",
@@ -84,11 +87,17 @@
 		},
 		"tabs": {
 			"about": "概要",
-			"followers": "フォロワー"
+			"followers": "フォロワー",
+			"chat": "チャット",
+			"archives": "過去の配信"
 		},
 		"modals": {
 			"browserNotifications": "ブラウザ通知",
 			"followName": "{{name}}をフォロー"
+		},
+		"actions": {
+			"followStream": "この配信をフォロー",
+			"notifyWhenLive": "配信開始時に通知"
 		}
 	},
 	"video": {
@@ -128,7 +137,9 @@
 			"quality": "画質",
 			"playbackSpeed": "再生速度",
 			"normalSpeed": "標準",
-			"fullscreen": "全画面"
+			"fullscreen": "全画面",
+			"seek": "再生位置",
+			"closeMenu": "閉じる"
 		}
 	},
 	"chat": {
@@ -1722,7 +1733,9 @@
 				"themeToggle": "テーマ切替",
 				"language": "言語",
 				"aboutAoiTube": "AoiTube について（v{{version}}）",
-				"viewSite": "サイトを表示"
+				"viewSite": "サイトを表示",
+				"openMenu": "メニューを開く",
+				"closeMenu": "メニューを閉じる"
 			},
 			"offline": {
 				"broadcastSoftware": "配信ソフトウェアを使用する",

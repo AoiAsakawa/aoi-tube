@@ -1,8 +1,6 @@
 import { Dispatch, FC, SetStateAction } from 'react';
-import dynamic from '@components/compat/dynamic';
-import { Skeleton } from 'antd';
+import { NotifyReminderPopup } from '../NotifyReminderPopup/NotifyReminderPopup';
 import { ExternalAction } from '../../../interfaces/external-action';
-import { ActionButtonMenu } from '../../action-buttons/ActionButtonMenu/ActionButtonMenu';
 import { ActionButtonRow } from '../../action-buttons/ActionButtonRow/ActionButtonRow';
 import { FollowButton } from '../../action-buttons/FollowButton';
 import { NotifyButton } from '../../action-buttons/NotifyButton';
@@ -17,17 +15,8 @@ interface ActionButtonProps {
 	setShowFollowModal: Dispatch<SetStateAction<boolean>>;
 	setShowNotifyModal: Dispatch<SetStateAction<boolean>>;
 	disableNotifyReminderPopup: () => void;
-	setExternalActionToDisplay: any;
 	externalActionSelected: (action: ExternalAction) => void;
 }
-
-const NotifyReminderPopup = dynamic(
-	() => import('../NotifyReminderPopup/NotifyReminderPopup').then(mod => mod.NotifyReminderPopup),
-	{
-		ssr: false,
-		loading: () => <Skeleton loading active paragraph={{ rows: 8 }} />,
-	},
-);
 
 const ActionButtons: FC<ActionButtonProps> = ({
 	supportFediverseFeatures,
@@ -37,7 +26,6 @@ const ActionButtons: FC<ActionButtonProps> = ({
 	setShowNotifyModal,
 	disableNotifyReminderPopup,
 	externalActions,
-	setExternalActionToDisplay,
 	externalActionSelected,
 }) => {
 	const externalActionButtons = externalActions.map(action => (
@@ -49,40 +37,23 @@ const ActionButtons: FC<ActionButtonProps> = ({
 	));
 
 	return (
-		<>
-			<div className={styles.desktopActionButtons}>
-				<ActionButtonRow>
-					{externalActionButtons}
-					{supportFediverseFeatures && (
-						<FollowButton size="small" onClick={() => setShowFollowModal(true)} />
-					)}
-					{supportsBrowserNotifications && (
-						<NotifyReminderPopup
-							open={showNotifyReminder}
-							notificationClicked={() => setShowNotifyModal(true)}
-							notificationClosed={() => disableNotifyReminderPopup()}
-						>
-							<NotifyButton onClick={() => setShowNotifyModal(true)} />
-						</NotifyReminderPopup>
-					)}
-				</ActionButtonRow>
-			</div>
-			<div className={styles.mobileActionButtons}>
-				{(supportsBrowserNotifications ||
-					supportFediverseFeatures ||
-					externalActionButtons.length > 0) && (
-					<ActionButtonMenu
-						className={styles.actionButtonMenu}
-						showFollowItem={supportFediverseFeatures}
-						showNotifyItem={supportsBrowserNotifications}
-						actions={externalActions}
-						externalActionSelected={setExternalActionToDisplay}
-						notifyItemSelected={() => setShowNotifyModal(true)}
-						followItemSelected={() => setShowFollowModal(true)}
-					/>
+		<div className={styles.actionButtonsRow}>
+			<ActionButtonRow>
+				{externalActionButtons}
+				{supportFediverseFeatures && (
+					<FollowButton onClick={() => setShowFollowModal(true)} />
 				)}
-			</div>
-		</>
+				{supportsBrowserNotifications && (
+					<NotifyReminderPopup
+						open={showNotifyReminder}
+						notificationClicked={() => setShowNotifyModal(true)}
+						notificationClosed={() => disableNotifyReminderPopup()}
+					>
+						<NotifyButton onClick={() => setShowNotifyModal(true)} />
+					</NotifyReminderPopup>
+				)}
+			</ActionButtonRow>
+		</div>
 	);
 };
 

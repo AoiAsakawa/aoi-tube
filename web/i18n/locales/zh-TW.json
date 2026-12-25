@@ -26,7 +26,10 @@
 			"language": "語言",
 			"toggleTheme": "切換主題",
 			"login": "登入",
-			"home": "首頁"
+			"home": "首頁",
+			"themeSystem": "跟隨系統",
+			"themeDark": "深色",
+			"themeLight": "淺色"
 		},
 		"noscript": {
 			"poweredByPrefix": "本網站由",
@@ -84,11 +87,17 @@
 		},
 		"tabs": {
 			"about": "簡介",
-			"followers": "關注者"
+			"followers": "關注者",
+			"chat": "聊天",
+			"archives": "過去的直播"
 		},
 		"modals": {
 			"browserNotifications": "瀏覽器通知",
 			"followName": "關注{{name}}"
+		},
+		"actions": {
+			"followStream": "關注此直播",
+			"notifyWhenLive": "開播時通知"
 		}
 	},
 	"video": {
@@ -128,7 +137,9 @@
 			"quality": "畫質",
 			"playbackSpeed": "播放速度",
 			"normalSpeed": "正常",
-			"fullscreen": "全螢幕"
+			"fullscreen": "全螢幕",
+			"seek": "播放進度",
+			"closeMenu": "關閉"
 		}
 	},
 	"chat": {
@@ -1722,7 +1733,9 @@
 				"themeToggle": "切換主題",
 				"language": "語言",
 				"aboutAoiTube": "關於 AoiTube（v{{version}}）",
-				"viewSite": "檢視網站"
+				"viewSite": "檢視網站",
+				"openMenu": "開啟選單",
+				"closeMenu": "關閉選單"
 			},
 			"offline": {
 				"broadcastSoftware": "使用直播軟體",

@@ -42,3 +42,34 @@ func TestDiskMirrorOutput(t *testing.T) {
 		t.Errorf("disk mirror output uses append_list, which issues a GET the listener rejects:\n%s", out)
 	}
 }
+
+func TestLLHLSMpegtsSteppedScalingAndThreads(t *testing.T) {
+	tr := &LLHLSTranscoder{Transcoder: new(Transcoder)}
+	tr.ffmpegPath = "/usr/bin/ffmpeg"
+	tr.codec = &Libx264Codec{}
+	tr.variants = []HLSVariant{
+		{index: 0, isVideoPassthrough: true},
+		{index: 1, videoSize: VideoSize{Width: 640, Height: 360}, videoBitrate: 700, cpuUsageLevel: 2},
+		{index: 2, videoSize: VideoSize{Width: 1280, Height: 720}, videoBitrate: 2500, cpuUsageLevel: 2},
+	}
+
+	cmd := tr.getLLHLSMpegtsString([]int{10001, 10002, 10003})
+	for _, want := range []string{
+		"-threads 2",
+		"-filter_threads 1",
+		"-filter_complex_threads 1",
+		`[0:v]scale=1280:720:flags=fast_bilinear,split=2[v2][s2];[s2]scale=640:360:flags=fast_bilinear[v1]`,
+		"-map [v1] -map 0:a:0?",
+		"-map [v2] -map 0:a:0?",
+		"-preset ultrafast",
+		"-preset superfast",
+		"-threads:v 1",
+		"-threads:v 2",
+		"-bf 0",
+		"-force_key_frames source",
+	} {
+		if !strings.Contains(cmd, want) {
+			t.Errorf("command missing %q:\n%s", want, cmd)
+		}
+	}
+}

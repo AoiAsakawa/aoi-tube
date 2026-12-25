@@ -1,13 +1,13 @@
-import React, { ComponentType, FC } from 'react';
+import { FC, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import dynamic from '@components/compat/dynamic';
-import { TabsProps } from 'antd';
 import { ErrorBoundary } from 'react-error-boundary';
 import { SocialLink } from '../../../interfaces/social-link.model';
 import styles from './Content.module.scss';
 import { CustomPageContent } from '../CustomPageContent/CustomPageContent';
 import { ContentHeader } from '../../common/ContentHeader/ContentHeader';
 import { ComponentError } from '../ComponentError/ComponentError';
+import { LazyAntdBoundary } from '../../../src/LazyAntdBoundary';
 
 export type MobileContentProps = {
 	name: string;
@@ -19,27 +19,17 @@ export type MobileContentProps = {
 	supportFediverseFeatures: boolean;
 };
 
-// lazy loaded components
-
-// From its own module: `import('antd')` would fetch every antd component the
-// page hasn't loaded yet just to get this one.
-const Tabs: ComponentType<TabsProps> = dynamic(() => import('antd/es/tabs'), {
-	ssr: false,
-});
-
 const FollowerCollection = dynamic(
 	() =>
 		import('../followers/FollowerCollection/FollowerCollection').then(
 			mod => mod.FollowerCollection,
 		),
-	{
-		ssr: false,
-	},
+	{ ssr: false },
 );
 
 const ComponentErrorFallback = ({ error, resetErrorBoundary }) => (
 	<ComponentError
-		message={error}
+		message={error instanceof Error ? error.message : String(error)}
 		componentName="MobileContent"
 		retryFunction={resetErrorBoundary}
 	/>
@@ -55,6 +45,8 @@ export const MobileContent: FC<MobileContentProps> = ({
 	supportFediverseFeatures,
 }) => {
 	const { t } = useTranslation();
+	const [activeTab, setActiveTab] = useState<'about' | 'followers'>('about');
+
 	const aboutTabContent = (
 		<>
 			<ContentHeader name={name} summary={summary} tags={tags} links={socialHandles} logo="/logo" />
@@ -67,15 +59,17 @@ export const MobileContent: FC<MobileContentProps> = ({
 	);
 	const followersTabContent = (
 		<div className={styles.bottomPageContentContainer}>
-			<FollowerCollection name={name} onFollowButtonClick={() => setShowFollowModal(true)} />
+			<LazyAntdBoundary>
+				<FollowerCollection name={name} onFollowButtonClick={() => setShowFollowModal(true)} />
+			</LazyAntdBoundary>
 		</div>
 	);
 
-	const items = [];
-
-	items.push({ label: t('ui.tabs.about'), key: 'about', children: aboutTabContent });
+	const tabs: Array<{ key: 'about' | 'followers'; label: string }> = [
+		{ key: 'about', label: t('ui.tabs.about') },
+	];
 	if (supportFediverseFeatures) {
-		items.push({ label: t('ui.tabs.followers'), key: 'followers', children: followersTabContent });
+		tabs.push({ key: 'followers', label: t('ui.tabs.followers') });
 	}
 
 	return (
@@ -84,9 +78,29 @@ export const MobileContent: FC<MobileContentProps> = ({
 				<ComponentErrorFallback error={error} resetErrorBoundary={resetErrorBoundary} />
 			)}
 		>
-			{items.length > 1 ? (
+			{tabs.length > 1 ? (
 				<div className={styles.lowerSectionMobileTabbed}>
-					<Tabs defaultActiveKey="about" items={items} />
+					<div className={styles.mobileLiveTabs} role="tablist" aria-label={name}>
+						{tabs.map(tab => {
+							const selected = activeTab === tab.key;
+							return (
+								<button
+									key={tab.key}
+									type="button"
+									role="tab"
+									aria-selected={selected}
+									tabIndex={selected ? 0 : -1}
+									className={`${styles.mobileTabBtn} ${selected ? styles.mobileTabActive : ''}`}
+									onClick={() => setActiveTab(tab.key)}
+								>
+									{tab.label}
+								</button>
+							);
+						})}
+					</div>
+					<div role="tabpanel">
+						{activeTab === 'about' ? aboutTabContent : followersTabContent}
+					</div>
 				</div>
 			) : (
 				<div>{aboutTabContent}</div>

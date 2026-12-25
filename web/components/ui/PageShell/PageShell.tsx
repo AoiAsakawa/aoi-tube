@@ -47,7 +47,7 @@ export const PageShell: FC<PageShellProps> = ({
 				showChatToggle={false}
 				online={online}
 			/>
-			<main className={`${styles.content} ${styles[variant]}`}>
+			<main id="skip-to-content" tabIndex={-1} className={`${styles.content} ${styles[variant]}`}>
 				{(title || backTo) && (
 					<div className={styles.pageHeader}>
 						{backTo && (

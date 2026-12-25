@@ -21,6 +21,7 @@ import {
 } from '../components/ui/ArchivePurchase/ArchivePurchase';
 import { PageShell } from '../components/ui/PageShell/PageShell';
 import { PageEmpty, PageLoading } from '../components/ui/AsyncStates/AsyncStates';
+import { AntdProvider } from '../src/AntdProvider';
 import styles from './archives.module.scss';
 
 const LinkOutlined = dynamic(() => import('@ant-design/icons/LinkOutlined'), { ssr: false });
@@ -305,11 +306,10 @@ const ArchivesPage: FC = () => {
 			{!loading && archives.length === 0 && <PageEmpty description={t('archives.empty')} />}
 			{!loading && archives.length > 0 && (
 				<div className={styles.grid}>
-					{archives.map((archive, index) => (
+					{archives.map(archive => (
 						<ArchiveCard
 							key={archive.id}
 							archive={archive}
-							hero={index === 0}
 							onClick={() => openArchive(archive)}
 						/>
 					))}
@@ -325,4 +325,10 @@ const ArchivesPage: FC = () => {
 	);
 };
 
-export default ArchivesPage;
+const WrappedArchivesPage: FC = () => (
+	<AntdProvider>
+		<ArchivesPage />
+	</AntdProvider>
+);
+
+export default WrappedArchivesPage;

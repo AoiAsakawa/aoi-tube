@@ -1,4 +1,3 @@
-import { Avatar, Dropdown } from 'antd';
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '../../../utils/use-media-query';
@@ -8,44 +7,24 @@ import Link from '@components/compat/Link';
 import styles from './Header.module.scss';
 import { SUPPORTED_LANGUAGES, changeLanguage } from '../../../i18n';
 import { useSiteTheme } from '../../../utils/useSiteTheme';
+import type { ThemePreference } from '../../../utils/theme-store';
 import { useServerStatus } from '../../stores/zustand-store';
-
-// Lazy loaded components
+import { ViewerMenu } from '../viewer-primitives/ViewerMenu';
+import { GlobeIcon, LoginIcon, MoonIcon, SunIcon } from '../viewer-primitives/ViewerIcons';
 
 const UserDropdown = dynamic(
 	() => import('../../common/UserDropdown/UserDropdown').then(mod => mod.UserDropdown),
-	{
-		ssr: false,
-	},
+	{ ssr: false },
 );
-
-const GlobalOutlined = dynamic(() => import('@ant-design/icons/GlobalOutlined'), {
-	ssr: false,
-});
-
-const SunOutlined = dynamic(() => import('@ant-design/icons/SunOutlined'), {
-	ssr: false,
-});
-
-const MoonOutlined = dynamic(() => import('@ant-design/icons/MoonOutlined'), {
-	ssr: false,
-});
-
-const LoginOutlined = dynamic(() => import('@ant-design/icons/LoginOutlined'), {
-	ssr: false,
-});
 
 export type HeaderComponentProps = {
 	name: string;
 	chatAvailable: boolean;
 	chatDisabled: boolean;
 	online: boolean;
-	// Offline login entry point: shown when social auth is required but the
-	// viewer has not authenticated yet.
+	isHomePage?: boolean;
 	showLoginButton?: boolean;
 	onLoginClick?: () => void;
-	// Pages without a chat panel (archives, docs) keep the user menu but hide
-	// its show/hide-chat item.
 	showChatToggle?: boolean;
 };
 
@@ -53,44 +32,56 @@ export const Header: FC<HeaderComponentProps> = ({
 	name,
 	chatDisabled,
 	online,
+	isHomePage = false,
 	showLoginButton = false,
 	onLoginClick,
 	showChatToggle = true,
 }) => {
 	const { t, i18n } = useTranslation();
-	// Matches the docked chat column breakpoint in Content.tsx: the
-	// show/hide-chat menu item only makes sense when the column exists.
 	const canHideChat = useMediaQuery('(min-width: 1024px)');
 
 	const currentLanguage = SUPPORTED_LANGUAGES.some(l => l.code === i18n.language)
 		? i18n.language
 		: 'en';
 
-	const { theme, toggleTheme } = useSiteTheme();
-	// Silent (test) broadcasts show a TEST badge instead of LIVE.
+	const { theme, preference, setThemePreference } = useSiteTheme();
 	const { silentMode } = useServerStatus();
+
+	const themeMenuItems = [
+		{ key: 'system', label: t('ui.header.themeSystem') },
+		{ key: 'dark', label: t('ui.header.themeDark') },
+		{ key: 'light', label: t('ui.header.themeLight') },
+	];
 
 	return (
 		<header className={cn([`${styles.header}`], 'global-header')}>
-			{online ? (
-				<Link href="#player" className={styles.skipLink}>
-					{t('ui.header.skipToPlayer')}
-				</Link>
-			) : (
-				<Link href="#offline-message" className={styles.skipLink}>
-					{t('ui.header.skipToOfflineMessage')}
-				</Link>
-			)}
-			<Link href="#skip-to-content" className={styles.skipLink}>
+			{isHomePage &&
+				(online ? (
+					<a href="#skip-to-player" target="_self" className={styles.skipLink}>
+						{t('ui.header.skipToPlayer')}
+					</a>
+				) : (
+					<a href="#offline-message" target="_self" className={styles.skipLink}>
+						{t('ui.header.skipToOfflineMessage')}
+					</a>
+				))}
+			<a href="#skip-to-content" target="_self" className={styles.skipLink}>
 				{t('ui.header.skipToContent')}
-			</Link>
-			<Link href="#footer" className={styles.skipLink}>
+			</a>
+			<a href="#footer" target="_self" className={styles.skipLink}>
 				{t('ui.header.skipToFooter')}
-			</Link>
+			</a>
 			<div className={styles.logo}>
 				<Link href="/" className={styles.logoLink} aria-label={t('ui.header.home')}>
 					<div id="header-logo" className={styles.logoImage}>
-						<Avatar src="/logo" size="large" shape="circle" className={styles.avatar} />
+						<img
+							src="/logo"
+							width={36}
+							height={36}
+							alt=""
+							className={styles.avatar}
+							decoding="async"
+						/>
 					</div>
 					<span className={styles.title} id="global-header-text">
 						{name}
@@ -103,34 +94,32 @@ export const Header: FC<HeaderComponentProps> = ({
 				)}
 			</div>
 			<div className={styles.rightSection}>
-				<button
-					type="button"
-					className={styles.languageButton}
-					onClick={toggleTheme}
-					aria-label={t('ui.header.toggleTheme')}
-				>
-					{theme === 'dark' ? <SunOutlined /> : <MoonOutlined />}
-				</button>
-				<Dropdown
-					menu={{
-						items: SUPPORTED_LANGUAGES.map(l => ({ key: l.code, label: l.label })),
-						selectable: true,
-						selectedKeys: [currentLanguage],
-						onClick: ({ key }) => changeLanguage(key),
-					}}
-					trigger={['click']}
-					placement="bottomRight"
-					overlayClassName="language-dropdown-dark"
-				>
-					<button type="button" className={styles.languageButton} aria-label={t('ui.header.language')}>
-						<GlobalOutlined />
-					</button>
-				</Dropdown>
+				<ViewerMenu
+					items={themeMenuItems}
+					selectable
+					selectedKey={preference}
+					onSelect={key => setThemePreference(key as ThemePreference)}
+					triggerClassName={styles.iconButton}
+					triggerAriaLabel={t('ui.header.toggleTheme')}
+					trigger={theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
+				/>
+				<ViewerMenu
+					items={SUPPORTED_LANGUAGES.map(l => ({ key: l.code, label: l.label }))}
+					selectable
+					selectedKey={currentLanguage}
+					onSelect={key => changeLanguage(key)}
+					triggerClassName={styles.iconButton}
+					triggerAriaLabel={t('ui.header.language')}
+					trigger={<GlobeIcon size={18} />}
+				/>
 				{showLoginButton ? (
-					// Unauthenticated visitors get a single login entry point in
-					// place of the user menu; the menu appears once authenticated.
-					<button type="button" className={styles.loginButton} onClick={onLoginClick}>
-						<LoginOutlined /> {t('ui.header.login')}
+					<button
+						type="button"
+						className={styles.loginButton}
+						aria-label={t('ui.header.login')}
+						onClick={onLoginClick}
+					>
+						<LoginIcon size={16} /> <span className={styles.loginLabel}>{t('ui.header.login')}</span>
 					</button>
 				) : (
 					!chatDisabled && (

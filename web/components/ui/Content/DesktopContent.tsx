@@ -1,11 +1,11 @@
-import React, { ComponentType, FC } from 'react';
+import { FC, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import dynamic from '@components/compat/dynamic';
-import { TabsProps } from 'antd';
 import { ErrorBoundary } from 'react-error-boundary';
 import styles from './Content.module.scss';
 import { CustomPageContent } from '../CustomPageContent/CustomPageContent';
 import { ComponentError } from '../ComponentError/ComponentError';
+import { LazyAntdBoundary } from '../../../src/LazyAntdBoundary';
 
 export type DesktopContentProps = {
 	name: string;
@@ -14,22 +14,12 @@ export type DesktopContentProps = {
 	supportFediverseFeatures: boolean;
 };
 
-// lazy loaded components
-
-// From its own module: `import('antd')` would fetch every antd component the
-// page hasn't loaded yet just to get this one.
-const Tabs: ComponentType<TabsProps> = dynamic(() => import('antd/es/tabs'), {
-	ssr: false,
-});
-
 const FollowerCollection = dynamic(
 	() =>
 		import('../followers/FollowerCollection/FollowerCollection').then(
 			mod => mod.FollowerCollection,
 		),
-	{
-		ssr: false,
-	},
+	{ ssr: false },
 );
 
 export const DesktopContent: FC<DesktopContentProps> = ({
@@ -39,6 +29,18 @@ export const DesktopContent: FC<DesktopContentProps> = ({
 	supportFediverseFeatures,
 }) => {
 	const { t } = useTranslation();
+	const [activeTab, setActiveTab] = useState<'about' | 'followers'>(
+		extraPageContent ? 'about' : 'followers',
+	);
+
+	const tabs: Array<{ key: 'about' | 'followers'; label: string }> = [];
+	if (extraPageContent) {
+		tabs.push({ key: 'about', label: t('ui.tabs.about') });
+	}
+	if (supportFediverseFeatures) {
+		tabs.push({ key: 'followers', label: t('ui.tabs.followers') });
+	}
+
 	const aboutTabContent = (
 		<div className={styles.bottomPageContentContainer}>
 			<CustomPageContent content={extraPageContent} />
@@ -47,14 +49,14 @@ export const DesktopContent: FC<DesktopContentProps> = ({
 
 	const followersTabContent = (
 		<div className={styles.bottomPageContentContainer}>
-			<FollowerCollection name={name} onFollowButtonClick={() => setShowFollowModal(true)} />
+			<LazyAntdBoundary>
+				<FollowerCollection name={name} onFollowButtonClick={() => setShowFollowModal(true)} />
+			</LazyAntdBoundary>
 		</div>
 	);
-	const items = [
-		!!extraPageContent && { label: t('ui.tabs.about'), key: 'about', children: aboutTabContent },
-	];
-	if (supportFediverseFeatures) {
-		items.push({ label: t('ui.tabs.followers'), key: 'followers', children: followersTabContent });
+
+	if (tabs.length === 0) {
+		return null;
 	}
 
 	return (
@@ -67,11 +69,33 @@ export const DesktopContent: FC<DesktopContentProps> = ({
 				/>
 			)}
 		>
-			<div id="skip-to-content">
-				{items.length > 1 ? (
-					<Tabs defaultActiveKey="about" items={items} />
+			<div>
+				{tabs.length > 1 ? (
+					<>
+						<div className={styles.mobileLiveTabs} role="tablist" aria-label={name}>
+							{tabs.map(tab => {
+								const selected = activeTab === tab.key;
+								return (
+									<button
+										key={tab.key}
+										type="button"
+										role="tab"
+										aria-selected={selected}
+										tabIndex={selected ? 0 : -1}
+										className={`${styles.mobileTabBtn} ${selected ? styles.mobileTabActive : ''}`}
+										onClick={() => setActiveTab(tab.key)}
+									>
+										{tab.label}
+									</button>
+								);
+							})}
+						</div>
+						<div role="tabpanel">
+							{activeTab === 'about' ? aboutTabContent : followersTabContent}
+						</div>
+					</>
 				) : (
-					!!extraPageContent && aboutTabContent
+					aboutTabContent
 				)}
 			</div>
 		</ErrorBoundary>

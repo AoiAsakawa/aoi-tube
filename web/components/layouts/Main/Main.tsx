@@ -1,6 +1,5 @@
 import Head from '@components/compat/Head';
 import { FC, useEffect, useRef, useState } from 'react';
-import { Layout, message } from 'antd';
 import { useTranslation } from 'react-i18next';
 import dynamic from '@components/compat/dynamic';
 import Script from '@components/compat/Script';
@@ -8,6 +7,8 @@ import { ErrorBoundary } from 'react-error-boundary';
 import classNames from 'classnames';
 import { Footer } from '../../ui/Footer/Footer';
 import { ClientConfigStore } from '../../stores/ClientConfigStore';
+import { toast } from '../../ui/viewer-primitives/toast';
+import { LazyAntdBoundary } from '../../../src/LazyAntdBoundary';
 import {
 	useAppStore,
 	useClientConfig,
@@ -163,7 +164,7 @@ export const Main: FC = () => {
 
 				// Generic wording: at this point we only know a purchase succeeded,
 				// not whether it was a superchat or a screen effect.
-				message.success(t('donation.purchaseThanks'));
+				toast.success(t('donation.purchaseThanks'));
 
 				// Wait a bit for WebSocket to connect and chat history to load
 				await new Promise(resolve => setTimeout(resolve, 1500));
@@ -220,7 +221,7 @@ export const Main: FC = () => {
 				const newUrl = window.location.pathname;
 				window.history.replaceState({}, document.title, newUrl);
 			} else if (donationStatus === 'error') {
-				message.error(t('donation.purchaseError'));
+				toast.error(t('donation.purchaseError'));
 				// Clean up URL
 				const newUrl = window.location.pathname;
 				window.history.replaceState({}, document.title, newUrl);
@@ -403,10 +404,7 @@ export const Main: FC = () => {
 				<link rel="authorization_endpoint" href="/api/auth/provider/indieauth" />
 				<meta name="msapplication-TileColor" content="#ffffff" />
 				<meta name="msapplication-TileImage" content="/img/favicon/ms-icon-144x144.png" />
-				<meta
-					name="viewport"
-					content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-				/>
+				<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 				<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
 				<base target="_blank" />
@@ -451,10 +449,12 @@ export const Main: FC = () => {
 			)}
 			<ErrorBoundary
 				fallbackRender={({ error }) => (
-					<FatalErrorStateModal
-						title="Error"
-						message={`There was an unexpected error. Please refresh the page to retry. If this error continues please file a bug with the AoiTube project: ${error}`}
-					/>
+					<LazyAntdBoundary>
+						<FatalErrorStateModal
+							title="Error"
+							message={`There was an unexpected error. Please refresh the page to retry. If this error continues please file a bug with the AoiTube project: ${error}`}
+						/>
+					</LazyAntdBoundary>
 				)}
 			>
 				<ClientConfigStore />
@@ -463,20 +463,23 @@ export const Main: FC = () => {
 			<TitleNotifier name={name} />
 			<Theme />
 			<Script strategy="afterInteractive" src="/customjavascript" />
-			<Layout ref={layoutRef} className={styles.layout}>
+			<div ref={layoutRef} className={styles.layout}>
 				<Header
 					name={headerText}
 					chatAvailable={isChatAvailable}
 					chatDisabled={chatDisabled}
+					isHomePage
 					online={videoAvailable}
 					showLoginButton={showLoginButton}
 					onLoginClick={() => setShowLoginModal(true)}
 				/>
-				<Content />
+				{(!nsfw || nsfwConfirmed) && !showSocialAuthRequired && <Content />}
 				{/* Full-screen purchased effects overlay; renders above the player. */}
 				<ScreenEffects />
 				{fatalError && (
-					<FatalErrorStateModal title={fatalError.title} message={fatalError.message} />
+					<LazyAntdBoundary>
+						<FatalErrorStateModal title={fatalError.title} message={fatalError.message} />
+					</LazyAntdBoundary>
 				)}
 				{showNsfwWarning && (
 					<NsfwWarningModal onConfirm={handleNsfwConfirm} onDecline={handleNsfwDecline} />
@@ -494,16 +497,12 @@ export const Main: FC = () => {
 						onClose={showSocialAuthRequired ? undefined : () => setShowLoginModal(false)}
 					/>
 				)}
-				{/* Hide content until NSFW is confirmed */}
-				{nsfw && !nsfwConfirmed && <div className={styles.nsfwOverlay} />}
-				{/* Hide content until social auth is confirmed */}
-				{showSocialAuthRequired && <div className={styles.nsfwOverlay} />}
 
 				<div className={classNames(styles.footerContainer, 'footer-shell')}>
 					<Footer />
 				</div>
 				<CookieConsent />
-			</Layout>
+			</div>
 			<Noscript />
 		</>
 	);

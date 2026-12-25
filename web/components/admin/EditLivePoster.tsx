@@ -154,7 +154,7 @@ export const EditLivePoster: FC = () => {
 			</div>
 
 			<div className="input-side">
-				<div className="input-group" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+				<div className="input-group" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
 					<Upload
 						name="livePoster"
 						listType="picture"
@@ -198,7 +198,7 @@ export const EditLivePoster: FC = () => {
 						src={`/liveposter?_=${previewKey}`}
 						alt=""
 						style={{
-							maxWidth: '300px',
+							maxWidth: 'min(300px, 100%)',
 							maxHeight: '200px',
 							borderRadius: '8px',
 							border: '1px solid var(--color-panel-border)',

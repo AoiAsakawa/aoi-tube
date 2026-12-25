@@ -7,12 +7,11 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
-// Japanese ships in the bundle: it is the primary audience's language and the
-// last fallback, so `t` always has an answer. The other catalogs are about
-// 100 KB each and are fetched only when their language is in use (see
-// loadCatalog). Bundling all five cost every visitor some 300 KB they never
-// read.
-import ja from './locales/ja.json';
+// Japanese viewer namespaces ship in the bundle (without `admin`, which is
+// overlaid by mainAdmin.tsx via virtual:ja-admin-catalog). The other catalogs
+// are fetched only when their language is in use (see loadCatalog).
+import jaViewer from 'virtual:ja-viewer-catalog';
+import { ensureDateFnsLocale } from '../utils/dateFnsLocale';
 
 export const SUPPORTED_LANGUAGES: { code: string; label: string }[] = [
 	{ code: 'ja', label: '日本語' },
@@ -42,7 +41,7 @@ if (!isServer) {
 
 i18n.use(initReactI18next).init({
 	resources: {
-		[BUNDLED_LANGUAGE]: { [NAMESPACE]: ja },
+		[BUNDLED_LANGUAGE]: { [NAMESPACE]: jaViewer },
 	},
 	// Static pre-render uses Japanese; browsers detect their own language.
 	...(isServer ? { lng: BUNDLED_LANGUAGE } : {}),
@@ -75,6 +74,10 @@ i18n.use(initReactI18next).init({
 
 const inFlight = new Map<string, Promise<void>>();
 
+export function registerJapaneseOverlay(overlay: Catalog): void {
+	i18n.addResourceBundle(BUNDLED_LANGUAGE, NAMESPACE, overlay, true, true);
+}
+
 /**
  * Makes a language's catalog available, fetching it on first use. Resolves at
  * once for the bundled language, a catalog that is already loaded, and a
@@ -88,10 +91,13 @@ export function loadCatalog(language: string): Promise<void> {
 
 	let pending = inFlight.get(language);
 	if (!pending) {
-		pending = load()
-			.then(module => {
+		pending = Promise.all([
+			load().then(module => {
 				i18n.addResourceBundle(language, NAMESPACE, module.default, true, true);
-			})
+			}),
+			ensureDateFnsLocale(language).catch(() => {}),
+		])
+			.then(() => undefined)
 			.finally(() => {
 				inFlight.delete(language);
 			});

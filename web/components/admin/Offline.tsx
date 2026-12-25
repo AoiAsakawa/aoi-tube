@@ -228,7 +228,7 @@ export const Offline: FC<OfflineProps> = ({ logs = [], config }) => {
 	return (
 		<>
 			<Row>
-				<Col span={12} offset={6}>
+				<Col xs={24} md={{ span: 16, offset: 4 }}>
 					<div className="offline-intro">
 						<span className="logo">
 							{/* The operator-configured site logo, matching the viewer header. */}

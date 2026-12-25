@@ -23,7 +23,11 @@ const selectHiddenMessageIds = (s: ReturnType<typeof useAppStore.getState>) => s
 const selectAccessToken = (s: ReturnType<typeof useAppStore.getState>) => s.accessToken;
 const selectAppState = (s: ReturnType<typeof useAppStore.getState>) => s.appState;
 
-export const Sidebar: FC = () => {
+export type SidebarProps = {
+	className?: string;
+};
+
+export const Sidebar: FC<SidebarProps> = ({ className }) => {
 	const { t } = useTranslation();
 	const currentUser = useAppStore(selectCurrentUser);
 	const chatMessages = useAppStore(selectChatMessages);
@@ -45,7 +49,7 @@ export const Sidebar: FC = () => {
 
 	if (!currentUser) {
 		return (
-			<aside className={`${styles.root} ${styles.loading}`}>
+			<aside className={`${styles.root} ${styles.loading} ${className || ''}`}>
 				<Spin spinning size="large" />
 			</aside>
 		);
@@ -53,7 +57,7 @@ export const Sidebar: FC = () => {
 
 	const { id, isModerator, displayName } = currentUser;
 	return (
-		<aside className={styles.root}>
+		<aside className={`${styles.root} ${className || ''}`}>
 			{/* Public supporter ranking above the chat (renders nothing until there
 			    is data). */}
 			<SupporterRanking />
@@ -71,6 +75,7 @@ export const Sidebar: FC = () => {
 					isModerator={isModerator}
 					chatAvailable={isChatAvailable}
 					showInput={!!currentUser}
+					focusInput={false}
 				/>
 			</div>
 		</aside>

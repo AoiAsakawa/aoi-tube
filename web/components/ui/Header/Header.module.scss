@@ -5,38 +5,32 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	// Include the horizontal padding in the 100% width; without border-box the
-	// padding is added on top of 100% and the fixed header overflows the
-	// viewport, producing a page-wide horizontal scrollbar.
+	gap: 0.75rem;
 	box-sizing: border-box;
-	padding: 0 1.5rem;
-	background: rgba(16, 19, 28, 0.82);
-	backdrop-filter: blur(20px) saturate(1.6);
-	-webkit-backdrop-filter: blur(20px) saturate(1.6);
+	padding: 0 1.25rem;
+	background: var(--color-panel-bg);
 	position: fixed;
 	top: 0;
+	left: 0;
 	width: 100%;
 	z-index: 200;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-	box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+	border-bottom: 1px solid var(--color-panel-border-soft);
 
 	h1 {
 		margin-top: unset;
 		margin-bottom: unset;
 	}
-	// fixes header on tablet and below
+
 	@include mixins.screen(tablet) {
-		position: fixed;
-		top: 0px;
-		width: 100%;
-		padding: 0 1rem;
+		padding: 0 0.75rem;
+		gap: 0.5rem;
 	}
 }
 
 .logoImage {
-	padding: 0.2rem;
-	margin-right: 0.75rem;
+	padding: 0.1rem;
 	display: none;
+	flex-shrink: 0;
 
 	@include mixins.screen(desktop) {
 		display: block;
@@ -46,18 +40,25 @@
 .logo {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: 0.65rem;
+	min-width: 0;
+	flex: 1 1 auto;
+	overflow: hidden;
+
+	@include mixins.screen(tablet) {
+		gap: 0.45rem;
+	}
 }
 
-// The logo + site name link back to the home page. Styled to look like the
-// static branding it replaced (no underline, inherits header text color).
+// The logo + site name link back to the home page.
 .logoLink {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: 0.65rem;
 	color: inherit;
 	text-decoration: none;
-	min-width: 0; // let the title's ellipsis work inside the flex row
+	min-width: 0;
+	overflow: hidden;
 
 	&:hover {
 		color: inherit;
@@ -66,19 +67,17 @@
 }
 
 .title {
-	color: #ffffff;
+	color: var(--color-panel-text);
 	font-family: var(--theme-text-display-font-family);
-	margin-bottom: 0px;
-	font-size: clamp(1rem, 4vw, 1.4rem);
+	margin-bottom: 0;
+	font-size: clamp(0.95rem, 2.2vw, 1.2rem);
 	font-weight: 700;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	// 6rem is an overapproximation of the width of
-	// the user menu
-	max-width: min(70vw, calc(100vw - 6rem));
 	overflow: hidden;
-	line-height: 1.4;
-	letter-spacing: -0.02em;
+	min-width: 0;
+	line-height: 1.35;
+	letter-spacing: -0.01em;
 }
 
 .skipLink {
@@ -91,9 +90,19 @@
 }
 
 .skipLink:focus {
-	position: static;
+	position: fixed;
+	left: 12px;
+	top: 12px;
 	width: auto;
 	height: auto;
+	padding: 8px 14px;
+	background: var(--theme-color-action);
+	color: #fff;
+	border-radius: 6px;
+	z-index: 9999;
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
 }
 
 .offlineTag {
@@ -102,77 +111,61 @@
 }
 
 .avatar {
-	background: var(--gradient-primary);
-	box-sizing: content-box;
-	border: 2px solid var(--color-overlay-medium);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-	transition: var(--transition-smooth);
-
-	&:hover {
-		transform: scale(1.05);
-		box-shadow: 0 4px 14px rgba(99, 102, 241, 0.45);
-	}
+	display: block;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	object-fit: cover;
+	background: var(--color-chip-bg);
+	box-sizing: border-box;
+	border: 1px solid var(--color-panel-border);
 }
 
 .chatOfflineText {
-	color: rgba(255, 255, 255, 0.5);
+	color: var(--color-panel-text-muted);
 	font-size: 0.75rem;
-	padding: 0.4rem 0.8rem;
-	background: rgba(255, 255, 255, 0.1);
+	padding: 0.35rem 0.7rem;
+	background: var(--color-overlay-soft);
 	border-radius: var(--radius-pill);
 }
 
 .rightSection {
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
+	gap: 0.4rem;
+	flex-shrink: 0;
+	min-height: 34px;
+
+	@include mixins.screen(tablet) {
+		gap: 0.3rem;
+	}
 }
 
-// Language switcher pill, matching the header's translucent dark styling
-.languageButton {
+.iconButton {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(255, 255, 255, 0.1);
-	border: none;
-	color: rgba(255, 255, 255, 0.85);
+	box-sizing: border-box;
+	flex-shrink: 0;
+	width: 34px;
+	height: 34px;
+	background: transparent;
+	border: 1px solid transparent;
+	color: var(--color-panel-text-muted);
 	font-size: 1rem;
 	cursor: pointer;
-	padding: 0.45rem 0.7rem;
-	border-radius: var(--radius-pill);
-	transition: background 0.2s ease;
+	padding: 0;
+	border-radius: 8px;
+	transition: var(--transition-smooth);
 
 	&:hover {
-		background: rgba(255, 255, 255, 0.2);
-		color: #ffffff;
-	}
-}
-
-// Light theme: white translucent header with dark text
-:global(:root[data-theme='light']) {
-	.header {
-		background: rgba(255, 255, 255, 0.85);
-		border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-		box-shadow: 0 4px 24px rgba(30, 40, 80, 0.08);
+		background: var(--color-hover-bg);
+		color: var(--color-panel-text);
 	}
 
-	.title {
-		color: #1a202c;
-	}
-
-	.languageButton {
-		background: rgba(0, 0, 0, 0.06);
-		color: rgba(0, 0, 0, 0.7);
-
-		&:hover {
-			background: rgba(0, 0, 0, 0.12);
-			color: #1a202c;
-		}
-	}
-
-	.chatOfflineText {
-		background: rgba(0, 0, 0, 0.06);
-		color: rgba(0, 0, 0, 0.55);
+	&:focus-visible {
+		outline: 2px solid var(--color-panel-link);
+		outline-offset: 2px;
 	}
 }
 
@@ -180,35 +173,39 @@
 	font-size: 0.8rem;
 }
 
-// Live badge: clean solid pill with a pulsing dot. The old shine sweep and
-// scaling glow read as dated chrome.
+// Solid flat LIVE badge without glow shadows.
 .liveBadge {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.45rem;
+	gap: 0.35rem;
+	flex-shrink: 0;
+	white-space: nowrap;
 	background: var(--gradient-live);
-	color: white;
-	padding: 0.3rem 0.9rem;
+	color: #fff;
+	padding: 0.2rem 0.65rem;
 	border-radius: var(--radius-pill);
-	font-size: 0.72rem;
+	font-size: 0.7rem;
 	font-weight: 700;
 	text-transform: uppercase;
-	letter-spacing: 0.08em;
-	box-shadow: 0 2px 12px rgba(244, 63, 94, 0.35);
+	letter-spacing: 0.06em;
 
-	// Silent (test) broadcast: calm amber instead of the red LIVE.
+	@include mixins.screen(tablet) {
+		padding: 0.18rem 0.5rem;
+		font-size: 0.65rem;
+	}
+
+	// Silent (test) broadcast: amber instead of red.
 	&.testBadge {
-		background: linear-gradient(90deg, #b45309 0%, #d97706 100%);
-		box-shadow: 0 2px 12px rgba(217, 119, 6, 0.3);
+		background: #b45309;
 	}
 
 	&::before {
 		content: '';
-		width: 7px;
-		height: 7px;
-		background: white;
+		width: 6px;
+		height: 6px;
+		background: #fff;
 		border-radius: 50%;
-		animation: blink 1.6s ease-in-out infinite;
+		animation: blink 1.8s ease-in-out infinite;
 	}
 }
 
@@ -218,26 +215,50 @@
 		opacity: 1;
 	}
 	50% {
-		opacity: 0.35;
+		opacity: 0.4;
 	}
 }
 
-// Offline login entry button — accented pill so it stands out from utility buttons
+// Offline login entry button.
 .loginButton {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.35rem;
-	background: var(--gradient-primary);
+	background: var(--theme-color-action);
 	border: none;
 	color: #ffffff;
 	font-size: 0.85rem;
 	font-weight: 600;
 	cursor: pointer;
-	padding: 0.45rem 1rem;
-	border-radius: var(--radius-pill);
-	transition: opacity 0.2s ease;
+	padding: 0.4rem 0.85rem;
+	border-radius: 8px;
+	transition: opacity 0.16s ease;
+	white-space: nowrap;
 
 	&:hover {
-		opacity: 0.85;
+		opacity: 0.9;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-panel-link);
+		outline-offset: 2px;
+	}
+
+	@include mixins.screen(mobile) {
+		padding: 0.4rem 0.6rem;
+	}
+}
+
+.loginLabel {
+	@include mixins.screen(mobile) {
+		display: none;
+	}
+}
+
+// Explicit light-theme safety hook (tokens already flip).
+:global(:root[data-theme='light']) {
+	.header {
+		background: var(--color-panel-bg);
+		border-bottom-color: var(--color-panel-border-soft);
 	}
 }

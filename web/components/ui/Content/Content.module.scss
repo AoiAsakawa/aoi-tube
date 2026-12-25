@@ -10,179 +10,227 @@
 	flex-grow: 1;
 	flex-shrink: 0;
 	position: relative;
-	bottom: 0;
 	width: 100%;
 
-	@include mixins.screen(tablet) {
-		top: 0;
-		position: relative;
-	}
-
 	:global(.ant-tabs-nav) {
-		margin-bottom: 0px;
-		padding-top: 0.5vh;
-		padding-left: 1vw;
+		margin-bottom: 0;
+		padding-top: 0.25rem;
+		padding-left: 0.5rem;
 	}
 }
 
-// Single layout container for the top page: the shell reserves space for the
-// fixed chat column, the column centers content at a max width with one
-// shared gutter and a consistent 24px section rhythm (replaces the five
-// inline-padded antd Rows).
 .contentShell {
+	box-sizing: border-box;
+	width: 100%;
+
 	&.withChat {
 		padding-right: var(--chat-col-width);
+	}
+
+	&:focus {
+		outline: none;
 	}
 }
 
 .contentColumn {
-	max-width: 1440px;
+	box-sizing: border-box;
+	max-width: 1280px;
 	margin-inline: auto;
-	padding: 0 var(--content-gutter) 24px;
+	padding: 16px var(--content-gutter) 24px;
 	display: flex;
 	flex-direction: column;
-	gap: 24px;
+	gap: 20px;
 
 	@include mixins.screen(tablet) {
-		padding-inline: 0;
-		gap: 16px;
+		padding: 0 0 24px;
+		gap: 8px;
 	}
 }
 
-// Geometry-true loading placeholder for the video player: reserves the 16:9
-// box so the page doesn't shift when the player chunk arrives.
+.infoPanel {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	min-width: 0;
+
+	@include mixins.screen(tablet) {
+		gap: 12px;
+	}
+}
+
+.archivesPanel {
+	min-width: 0;
+}
+
+.panelHidden {
+	display: none;
+}
+
 .playerPlaceholder {
 	aspect-ratio: 16 / 9;
 	width: 100%;
-	background: linear-gradient(135deg, var(--color-panel-bg-alt), var(--color-panel-bg-deep));
-	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+	background: var(--color-panel-bg);
+	border: 1px solid var(--color-panel-border-soft);
+	border-radius: var(--radius-md);
 
 	@include mixins.screen(tablet) {
+		border-left: none;
+		border-right: none;
 		border-radius: 0;
 	}
 }
 
 .topSectionElement {
-	background: linear-gradient(180deg, #0a0a0f 0%, #12121a 100%);
-
-	// The offline banner shares this shell but is a TEXT surface, not a video
-	// one: it must follow the theme instead of staying a near-black band that
-	// swallows the light-mode card.
-	&.offlineBanner {
-		background: linear-gradient(180deg, var(--color-panel-bg-deep) 0%, var(--color-panel-bg) 100%);
-	}
-	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+	background: #000;
+	border-radius: var(--radius-md);
 	overflow: hidden;
-	box-shadow: var(--shadow-panel);
 
 	@include mixins.screen(tablet) {
-		position: sticky;
-		z-index: 100;
 		border-radius: 0;
 	}
 }
 
 .offlineBanner {
-	color: var(--theme-color-background-main);
-}
-
-// Next-stream schedule note under the offline banner.
-.schedule {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex-wrap: wrap;
-	margin: 12px auto 0;
-	padding: 8px 14px;
-	max-width: 640px;
-	border-radius: var(--radius-md, 8px);
-	background: rgba(101, 68, 233, 0.12);
-	border: 1px solid rgba(101, 68, 233, 0.35);
-	font-size: 14px;
-}
-
-.scheduleLabel {
-	font-weight: 700;
-	color: #8b6cf0;
-	white-space: nowrap;
-}
-
-.scheduleText {
-	color: var(--theme-color-background-main);
-	white-space: pre-wrap;
+	color: var(--color-panel-text);
 }
 
 .playerContainer {
 	position: relative;
+	width: 100%;
+
+	&:focus {
+		outline: none;
+	}
+
+	@media (max-width: 1023.98px) and (orientation: portrait) {
+		position: sticky;
+		top: var(--header-height);
+		z-index: 40;
+		background: #000;
+	}
 }
 
-.lowLatencyToggle {
-	// Overlay on the top-right corner of the video; the player fills its
-	// section (the column owns the gutter), so a constant inset works.
-	position: absolute;
-	top: 12px;
-	right: 12px;
-	z-index: 20;
-	// Holds the DVR ("watch from start" / LIVE) and low-latency toggles side by
-	// side when both are present.
+.liveMetaBlock {
 	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+}
+
+.mobileStreamTitle {
+	margin: 0;
+	padding: 8px 12px 0;
+	font-size: 1.05rem;
+	font-weight: 700;
+	line-height: 1.4;
+	color: var(--color-panel-text);
+	overflow-wrap: anywhere;
+}
+
+.actionButtonsRow {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
 	gap: 8px;
 
 	@include mixins.screen(tablet) {
-		right: 12px;
-	}
-
-	// Give the toggle an explicit dark pill so its label stays legible on any
-	// backdrop and in either theme (antd's default button rendered dark text
-	// that vanished against the dark player / light page).
-	button {
-		color: #fff;
-		background: rgba(20, 20, 30, 0.78);
-		border: 1px solid rgba(255, 255, 255, 0.3);
-		backdrop-filter: blur(4px);
-
-		span {
-			color: #fff;
-		}
-
-		&:hover,
-		&:focus,
-		&:active {
-			color: #fff;
-			background: rgba(42, 42, 58, 0.92);
-			border-color: rgba(255, 255, 255, 0.55);
-		}
-	}
-}
-
-.mobileActionButtons {
-	display: none;
-
-	@include mixins.screen(tablet) {
-		display: flex;
-		align-items: center;
-		position: absolute;
-		top: 4px;
-		right: 10px;
-		z-index: 199;
-	}
-
-	> * {
-		margin-left: 5px;
-		margin-right: 5px;
-	}
-}
-
-.desktopActionButtons {
-	display: block;
-
-	@include mixins.screen(tablet) {
-		display: none;
+		padding-inline: 12px;
 	}
 }
 
 .statusBar {
 	flex-shrink: 0;
+}
+
+// Lightweight mobile live tab switcher (avoids pulling antd Tabs into offline initial bundle).
+.mobileLiveTabs {
+	display: flex;
+	align-items: stretch;
+	width: 100%;
+	box-sizing: border-box;
+	background: var(--color-panel-bg);
+	border-bottom: 1px solid var(--color-panel-border-soft);
+	padding-inline: 4px;
+}
+
+.mobileTabBtn {
+	flex: 1 1 0;
+	padding: 11px 12px;
+	border: none;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--color-panel-text-muted);
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: var(--transition-smooth);
+
+	&:hover {
+		color: var(--color-panel-text);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-panel-link);
+		outline-offset: -2px;
+	}
+}
+
+.mobileTabActive {
+	color: var(--color-panel-text);
+	border-bottom-color: var(--theme-color-action);
+}
+
+// Single-mount ChatHost regions.
+.chatRegion {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	background: var(--color-panel-bg);
+}
+
+.chatRegionDocked {
+	position: fixed;
+	top: var(--header-height);
+	right: 0;
+	bottom: 0;
+	width: var(--chat-col-width);
+	height: calc(100dvh - var(--header-height));
+	border-left: 1px solid var(--color-panel-border-soft);
+	z-index: 100;
+}
+
+// Keep mounted without display:none so Virtuoso measurements stay intact.
+.chatRegionHiddenDesktop {
+	position: fixed;
+	top: var(--header-height);
+	right: 0;
+	width: var(--chat-col-width);
+	height: calc(100dvh - var(--header-height));
+	visibility: hidden;
+	pointer-events: none;
+	z-index: -1;
+}
+
+.chatRegionMobileOpen {
+	width: 100%;
+	height: clamp(260px, calc(100dvh - var(--header-height) - 56.25vw - 180px), 460px);
+	border-bottom: 1px solid var(--color-panel-border-soft);
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+.chatRegionHiddenMobile {
+	position: fixed;
+	left: -9999px;
+	width: 100%;
+	height: 360px;
+	visibility: hidden;
+	pointer-events: none;
+	z-index: -1;
+}
+
+.chatSkeleton {
+	padding: 16px;
 }
 
 .loadingSpinner {
@@ -196,106 +244,16 @@
 .bottomPageContentContainer {
 	@include mixins.surface-translucent;
 
-	padding: 2rem;
+	box-sizing: border-box;
+	padding: 1.75rem 2rem;
 	width: 100%;
 	margin-bottom: 0.5rem;
-	color: rgba(255, 255, 255, 0.9);
+	color: var(--color-panel-text);
 
-	h1,
-	h2,
-	h3 {
-		line-height: 1.4;
-		color: #ffffff;
-		font-weight: 700;
-	}
-
-	h1:first-child,
-	h2:first-child,
-	h3:first-child {
-		margin-top: unset;
-	}
-
-	p,
-	li,
-	span {
-		color: rgba(255, 255, 255, 0.85);
-		line-height: 1.7;
-	}
-
-	a {
-		color: #a78bfa;
-		text-decoration: none;
-
-		&:hover {
-			color: var(--theme-color-action-hover);
-			text-decoration: underline;
-		}
-	}
-
-	ul {
-		padding-left: 1.5rem;
-
-		li {
-			margin-bottom: 0.5rem;
-
-			&::marker {
-				color: #a78bfa;
-			}
-		}
-	}
-}
-
-.floatingMobileChatModalButton {
-	position: fixed;
-	width: 110px;
-	height: 48px;
-	bottom: 30px;
-	right: 20px;
-	font-weight: 700;
-	font-size: 1em;
-	z-index: 99;
-	background: var(--gradient-primary);
-	border-width: 0;
-	border-radius: var(--radius-pill);
-	// Brand glow shadows stay literal on purpose (colored, not elevation).
-	box-shadow: 0 8px 24px rgba(99, 102, 241, 0.45);
-	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-	color: white;
-
-	&:hover {
-		transform: translateY(-2px);
-		box-shadow: 0 12px 32px rgba(99, 102, 241, 0.55);
-	}
-
-	&:active {
-		transform: translateY(-1px);
-	}
-}
-
-// Light theme: the surface tokens flip automatically; only the hardcoded
-// child text colors still need re-theming. The video area stays a dark card.
-:global(:root[data-theme='light']) {
-	.bottomPageContentContainer {
-		color: #1a202c;
-
-		h1,
-		h2,
-		h3 {
-			color: #1a202c;
-		}
-
-		p,
-		li,
-		span {
-			color: #2d3748;
-		}
-
-		a {
-			color: #6544e9;
-		}
-
-		ul li::marker {
-			color: #6544e9;
-		}
+	@include mixins.screen(tablet) {
+		padding: 1.25rem 1rem;
+		border-left: none;
+		border-right: none;
+		border-radius: 0;
 	}
 }

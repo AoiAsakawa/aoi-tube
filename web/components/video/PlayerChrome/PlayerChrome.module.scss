@@ -5,6 +5,11 @@
 	z-index: 5;
 	font-family: 'Roboto', 'Noto Sans JP', sans-serif;
 	cursor: default;
+	outline: none;
+
+	&:focus-visible {
+		box-shadow: inset 0 0 0 2px var(--color-panel-link, #a594ff);
+	}
 
 	&.hidden {
 		cursor: none;
@@ -93,20 +98,36 @@
 
 .barHidden {
 	opacity: 0;
+	visibility: hidden;
 	pointer-events: none;
 }
 
-// Progress / scrub bar (VOD).
+// Progress / scrub bar (VOD & live DVR) with generous hit target.
 .progress {
 	position: relative;
+	display: flex;
+	align-items: center;
+	height: 20px;
+	margin-bottom: -4px;
+	cursor: pointer;
+	outline: none;
+
+	&:focus-visible .progressTrack {
+		outline: 2px solid var(--color-panel-link, #a594ff);
+		outline-offset: 2px;
+	}
+}
+
+.progressTrack {
+	position: relative;
+	width: 100%;
 	height: 4px;
-	margin-bottom: 4px;
 	background: rgba(255, 255, 255, 0.3);
 	border-radius: 2px;
-	cursor: pointer;
 	transition: height 0.1s ease;
 
-	&:hover {
+	.progress:hover &,
+	.progress:focus-visible & {
 		height: 6px;
 	}
 }
@@ -175,14 +196,18 @@
 	}
 }
 
-// Volume: slider expands from 0 on hover, YouTube-style.
+// Volume: slider expands from 0 on hover/focus without leaving a stray thumb dot.
 .volume {
 	display: flex;
 	align-items: center;
 
-	&:hover .volSlider {
+	&:hover .volSlider,
+	&:focus-within .volSlider {
 		width: 64px;
 		margin-right: 8px;
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
 	}
 }
 
@@ -190,6 +215,9 @@
 	width: 0;
 	height: 3px;
 	margin: 0;
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
 	appearance: none;
 	-webkit-appearance: none;
 	background: rgba(255, 255, 255, 0.4);
@@ -197,12 +225,16 @@
 	cursor: pointer;
 	transition:
 		width 0.15s ease,
-		margin 0.15s ease;
+		margin 0.15s ease,
+		opacity 0.15s ease;
 	outline: none;
 
 	&:focus-visible {
 		width: 64px;
 		margin-right: 8px;
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
 	}
 
 	&::-webkit-slider-thumb {
@@ -226,6 +258,7 @@
 	font-size: 13px;
 	padding: 0 6px;
 	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 }
 
 .live {

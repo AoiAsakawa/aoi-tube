@@ -1,28 +1,38 @@
 @use '../../../styles/mixins.scss' as mixins;
 
-$vert-spacing: 0.75rem;
+$vert-spacing: 0.5rem;
 
 .root {
 	@include mixins.surface-translucent;
 
+	box-sizing: border-box;
+	container-type: inline-size;
 	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
-	padding: 1.5rem;
-	padding-top: 1rem;
-	color: #ffffff;
+	gap: 1rem;
+	padding: 1.25rem 1.5rem;
+	color: var(--color-panel-text);
 	width: 100%;
+
+	@include mixins.screen(tablet) {
+		padding: 1rem;
+		border-left: none;
+		border-right: none;
+		border-radius: 0;
+	}
 }
 
-// Right-aligned action buttons (follow / notify / external actions) so the
-// identity row and its actions read as one section on desktop; wraps to a
-// full-width row underneath on narrow screens.
 .actions {
 	flex: none;
 	margin-left: auto;
+
+	@container (max-width: 680px) {
+		width: 100%;
+		margin-left: 0;
+	}
 
 	@include mixins.screen(tablet) {
 		width: 100%;
@@ -36,111 +46,75 @@ $vert-spacing: 0.75rem;
 
 .logoTitleSection {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	align-items: center;
+	gap: 1rem;
+	min-width: 0;
+	flex: 1 1 320px;
 
 	.logo {
-		margin: 0 auto 0.6rem auto;
+		flex-shrink: 0;
 
 		img {
+			display: block;
 			border-radius: 50%;
-			border: 3px solid var(--color-overlay-medium);
-			box-shadow: var(--shadow-card);
-			transition: all 0.3s ease;
-
-			&:hover {
-				transform: scale(1.05);
-				border-color: rgba(167, 139, 250, 0.5);
-			}
+			border: 1px solid var(--color-panel-border);
+			object-fit: cover;
 		}
 	}
 
-	@include mixins.screen(desktop) {
-		flex-direction: row;
-		align-items: center;
-		.logo {
-			margin: 0 0.6rem 0 0;
-		}
-	}
-
-	@include mixins.screen(tablet) {
-		flex-direction: column;
-		align-items: center;
-		.logo {
-			margin: 0 auto 0.6rem auto;
-		}
+	@container (max-width: 520px) {
+		align-items: flex-start;
 	}
 }
 
 .titleSection {
 	display: flex;
 	flex-direction: column;
-	margin-left: 0.6rem;
-	@include mixins.screen(tablet) {
-		margin-left: 0;
-	}
+	min-width: 0;
 
 	.title {
 		font-family: var(--theme-text-display-font-family);
-		font-size: 2rem;
-		font-weight: 800;
-		line-height: 1.2;
-		margin: unset;
-		letter-spacing: -0.02em;
-
-		// Solid color that works everywhere
-		color: #e2d9f3;
+		font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+		font-weight: 700;
+		line-height: 1.3;
+		margin: 0;
+		letter-spacing: -0.01em;
+		color: var(--color-panel-text);
+		text-wrap: balance;
 	}
 
 	.subtitle {
-		font-size: 1.1rem;
+		font-size: 0.95rem;
 		font-weight: 400;
-		max-width: 900px;
+		max-width: 72ch;
 		margin: $vert-spacing 0;
-		color: rgba(255, 255, 255, 0.75);
-		line-height: 1.5;
+		color: var(--color-panel-text-muted);
+		line-height: 1.6;
 	}
 }
 
 .tagList {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem;
-	margin-top: 0.5rem;
+	gap: 0.4rem;
+	margin-top: 0.25rem;
 
-	// Tag chips are static labels, not links: no hover affordance.
 	span {
 		display: inline-block;
 		font-weight: 500;
-		padding: 0.4rem 0.9rem;
-		background: linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%);
-		border: 1px solid rgba(167, 139, 250, 0.3);
-		border-radius: var(--radius-pill);
-		font-size: 0.85rem;
-		color: rgba(255, 255, 255, 0.9);
+		padding: 0.2rem 0.65rem;
+		background: var(--color-chip-bg);
+		border: 1px solid var(--color-panel-border-soft);
+		border-radius: var(--radius-sm);
+		font-size: 0.8rem;
+		color: var(--color-panel-text-muted);
 		cursor: default;
 	}
 }
 
-// Light theme: the surface tokens flip automatically; only re-theme the
-// hardcoded text colors. The brand-tinted tag chips keep their purple
-// background but switch to dark text.
 :global(:root[data-theme='light']) {
 	.root {
-		color: var(--color-panel-text);
-	}
-
-	.titleSection {
-		.title {
-			color: var(--color-panel-text);
-		}
-
-		.subtitle {
-			color: var(--color-panel-text-muted);
-		}
-	}
-
-	.tagList span {
 		color: var(--color-panel-text);
 	}
 }

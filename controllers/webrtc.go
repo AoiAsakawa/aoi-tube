@@ -42,18 +42,16 @@ func HandleWebRTCOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if stream is online
-	if !core.GetStatus().Online {
-		WriteSimpleResponse(w, false, "現在配信中ではありません")
+	// Enforce viewer gating BEFORE checking online state so unauthenticated
+	// callers cannot probe whether a silent (test) stream is currently live.
+	if !canViewStream(r) {
+		WriteSimpleResponse(w, false, "この配信を視聴する権限がありません")
 		return
 	}
 
-	// Enforce the same viewer gating as the HLS/thumbnail paths: silent (test)
-	// mode is admins/moderators only, and required social auth limits playback
-	// to authenticated viewers. Without this the WebRTC path would leak the
-	// live A/V of restricted streams to unauthenticated clients.
-	if !canViewStream(r) {
-		WriteSimpleResponse(w, false, "この配信を視聴する権限がありません")
+	// Check if stream is online
+	if !core.GetStatus().Online {
+		WriteSimpleResponse(w, false, "現在配信中ではありません")
 		return
 	}
 

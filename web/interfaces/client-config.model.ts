@@ -5,6 +5,8 @@ export interface ClientConfig {
 	offlineMessage?: string;
 	offlineMediaUrl?: string;
 	offlineMediaType?: string;
+	offlineMediaWidth?: number;
+	offlineMediaHeight?: number;
 	// Operator's free-text next-stream schedule note, shown on the offline screen.
 	streamSchedule?: string;
 	logo: string;
@@ -21,7 +23,15 @@ export interface ClientConfig {
 	federation: Federation;
 	notifications: Notifications;
 	authentication: Authentication;
+	navigation?: NavigationConfig;
 	socketHostOverride?: string;
+}
+
+export interface NavigationConfig {
+	faqEnabled: boolean;
+	tokushohoEnabled: boolean;
+	tokushohoTitle?: string;
+	hasPublicArchives: boolean;
 }
 
 interface Authentication {
@@ -62,6 +72,8 @@ export function makeEmptyClientConfig(): ClientConfig {
 		offlineMessage: '',
 		offlineMediaUrl: '',
 		offlineMediaType: '',
+		offlineMediaWidth: 0,
+		offlineMediaHeight: 0,
 		logo: '',
 		tags: [],
 		version: '',
@@ -92,6 +104,12 @@ export function makeEmptyClientConfig(): ClientConfig {
 			xAuthEnabled: false,
 			googleAuthEnabled: false,
 			githubAuthEnabled: false,
+		},
+		navigation: {
+			faqEnabled: false,
+			tokushohoEnabled: false,
+			tokushohoTitle: '',
+			hasPublicArchives: false,
 		},
 	};
 }

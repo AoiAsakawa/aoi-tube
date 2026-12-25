@@ -116,7 +116,7 @@ export const EditOfflineClip: FC = () => {
 			</div>
 
 			<div className="input-side">
-				<div className="input-group" style={{ gap: '10px', display: 'flex', alignItems: 'center' }}>
+				<div className="input-group" style={{ gap: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
 					<Upload
 						accept=".ts,.tsclip"
 						showUploadList={false}
@@ -159,7 +159,7 @@ export const EditOfflineClip: FC = () => {
 						muted
 						playsInline
 						style={{
-							maxWidth: '300px',
+							maxWidth: 'min(300px, 100%)',
 							maxHeight: '200px',
 							borderRadius: '8px',
 							border: '1px solid var(--color-panel-border)',
