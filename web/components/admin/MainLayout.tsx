@@ -614,12 +614,13 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 								onClick={() => setMobileNavOpen(true)}
 							/>
 						)}
-						{/* Quick jump to the viewer-facing site in a new tab. */}
+						{/* Quick jump to the viewer-facing site in a new tab (use ?preview=1
+						    so admin.fiume.co bypasses its root redirect to /admin/). */}
 						<Button
 							type="text"
 							size="small"
 							icon={<EyeOutlined />}
-							href="/"
+							href="/?preview=1"
 							target="_blank"
 							rel="noopener noreferrer"
 						>
