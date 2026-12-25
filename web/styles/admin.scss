@@ -38,23 +38,23 @@
 	height: 100dvh;
 	overflow: auto;
 	z-index: 10;
-	background-color: #14161d !important;
-	border-right: 1px solid #262a35;
+	background-color: #0d1526 !important;
+	border-right: 1px solid #22314d;
 }
 
 .app-container .menu-container,
 .admin-mobile-drawer .menu-container {
 	border-color: transparent;
-	background-color: #14161d !important;
-	color: #d7dae3 !important;
+	background-color: #0d1526 !important;
+	color: #c9d6ec !important;
 }
 
 .app-container .menu-container.ant-menu-dark,
 .app-container .menu-container.ant-menu-dark .ant-menu-sub,
 .admin-mobile-drawer .menu-container.ant-menu-dark,
 .admin-mobile-drawer .menu-container.ant-menu-dark .ant-menu-sub {
-	background-color: #14161d !important;
-	color: #d7dae3 !important;
+	background-color: #0d1526 !important;
+	color: #c9d6ec !important;
 }
 
 .app-container .menu-container .ant-menu-item,
@@ -97,7 +97,7 @@
 .admin-mobile-drawer .menu-container .ant-menu-item-selected .ant-menu-title-content,
 .admin-mobile-drawer .menu-container .ant-menu-item-selected .ant-menu-title-content a {
 	color: #ffffff !important;
-	background-color: #6544e9 !important;
+	background-color: #2164ce !important;
 }
 
 .app-container .menu-container .ant-menu-submenu-arrow,
@@ -278,10 +278,33 @@
 }
 
 .app-container .online-status-indicator {
-	display: flex;
+	display: inline-flex;
 	flex-direction: row;
 	justify-content: center;
 	align-items: center;
+	gap: 7px;
+	padding: 4px 11px;
+	border-radius: 999px;
+	background: var(--color-chip-bg);
+	border: 1px solid var(--color-panel-border-soft);
+	font-variant-numeric: tabular-nums;
+}
+
+.app-container .online-status-indicator.is-live {
+	background: rgba(220, 38, 38, 0.14);
+	border-color: rgba(220, 38, 38, 0.45);
+}
+
+.app-container .online-status-indicator .status-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--offline-color);
+	flex-shrink: 0;
+}
+
+.app-container .online-status-indicator.is-live .status-dot {
+	background: #ef4444;
 }
 
 .app-container .online-status-indicator .online-thumbnail {
@@ -289,36 +312,39 @@
 }
 
 .app-container .online-status-indicator .status-label {
-	color: var(--theme-color-palette-4);
 	text-transform: uppercase;
 	font-size: 0.75rem;
+	font-weight: 600;
 	display: inline-block;
-	margin-right: 0.5rem;
 	color: var(--offline-color);
-	// Keep the status word (e.g. Japanese "オフライン") on a single line instead
-	// of wrapping to "オフ / ライン" in the narrow header.
 	white-space: nowrap;
-}
-
-.app-container .online-status-indicator .status-icon {
-	font-size: 1.5rem;
-}
-
-.app-container .online-status-indicator .status-icon svg {
-	fill: var(--offline-color);
-}
-
-.app-container.online .online-status-indicator .status-icon svg {
-	fill: var(--online-color);
-}
-
-.status-container .status-icon {
-	padding: 5px;
 }
 
 .app-container.online .online-status-indicator .status-label {
 	white-space: nowrap;
-	color: var(--online-color);
+	color: var(--color-panel-text);
+}
+
+.app-container .variants-table-module .ant-table-thead > tr > th {
+	white-space: nowrap;
+}
+
+.config-video-latency-container .segment-slider-container {
+	padding: 16px 18px;
+	border-radius: 12px;
+	background: var(--color-panel-bg-alt);
+	border: 1px solid var(--color-panel-border);
+}
+
+.config-video-latency-container .selected-value-note {
+	margin: 12px 0 0;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: var(--color-panel-bg);
+	border: 1px solid var(--color-panel-border-soft);
+	color: var(--color-panel-text);
+	font-size: 0.88rem;
+	text-align: center;
 }
 
 .global-stream-title-container {

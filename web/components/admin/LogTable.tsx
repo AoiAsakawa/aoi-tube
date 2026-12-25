@@ -96,7 +96,7 @@ export const LogTable: FC<LogTableProps> = ({ logs, pageSize }) => {
 				columns={columns}
 				rowKey={row => row.time}
 				scroll={{ x: 720 }}
-				pagination={{ pageSize: pageSize || 20 }}
+				pagination={{ pageSize: pageSize || 20, hideOnSinglePage: true }}
 			/>
 		</div>
 	);

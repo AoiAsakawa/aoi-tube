@@ -65,12 +65,25 @@ export default function Home() {
 
 	const outputSettings = serverStatusData?.currentBroadcast?.outputSettings || [];
 	const { viewerCount, sessionPeakViewerCount, encoder: encoderLoad } = serverStatusData;
+	const formatFPS = (fps?: number): string => {
+		if (!fps || !Number.isFinite(fps)) {
+			return '—';
+		}
+		return Number.isInteger(fps) ? `${fps} fps` : `${Number(fps.toFixed(2))} fps`;
+	};
+	const formatBitrate = (kbps?: number, passthrough?: boolean): string => {
+		if (!kbps || !Number.isFinite(kbps) || kbps <= 0) {
+			return passthrough ? 'ソースと同じ' : '計測中…';
+		}
+		return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${kbps} kbps`;
+	};
+
 	const streamAudioDetailString = `${streamDetails.audioCodec || 'Unknown'}, ${
-		streamDetails.audioBitrate || 'Unknown'
-	} kbps`;
-	const inboundVideoSummary = `${streamDetails.videoCodec || 'Unknown'} @ ${
-		streamDetails.videoBitrate || 'Unknown'
-	} kbps · ${streamDetails.framerate || 'Unknown'} fps · ${streamDetails.width} × ${streamDetails.height}`;
+		streamDetails.audioBitrate ? `${streamDetails.audioBitrate} kbps` : '—'
+	}`;
+	const inboundVideoSummary = `${streamDetails.videoCodec || 'Unknown'} · ${formatBitrate(
+		streamDetails.videoBitrate,
+	)} · ${formatFPS(streamDetails.framerate)} · ${streamDetails.width} × ${streamDetails.height}`;
 
 	const broadcastDate = new Date(broadcaster.time);
 
@@ -131,11 +144,15 @@ export default function Home() {
 								const { audioPassthrough, videoPassthrough, audioBitrate, videoBitrate, framerate } =
 									setting;
 								const audioSetting = audioPassthrough
-									? `${streamDetails.audioCodec || 'Unknown'}, ${streamDetails.audioBitrate} kbps`
-									: `${audioBitrate || 'Unknown'} kbps`;
+									? `${streamDetails.audioCodec || 'Unknown'}, ${
+											streamDetails.audioBitrate ? `${streamDetails.audioBitrate} kbps` : '—'
+										}`
+									: `${audioBitrate || '—'} kbps`;
 								const videoSetting = videoPassthrough
-									? `${streamDetails.videoBitrate || 'Unknown'} kbps, ${streamDetails.framerate} fps ${streamDetails.width} × ${streamDetails.height}`
-									: `${videoBitrate || 'Unknown'} kbps, ${framerate} fps`;
+									? `${formatBitrate(streamDetails.videoBitrate, true)}, ${formatFPS(
+											streamDetails.framerate,
+										)} · ${streamDetails.width} × ${streamDetails.height}`
+									: `${formatBitrate(videoBitrate)}, ${formatFPS(framerate)}`;
 								return (
 									<React.Fragment key={`setting-${videoBitrate}-${audioBitrate}-${idx}`}>
 										{idx > 0 && <hr className="stream-kv-divider" />}

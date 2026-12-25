@@ -57,14 +57,6 @@ const ToolOutlined = dynamic(() => import('@ant-design/icons/ToolOutlined'), {
 	ssr: false,
 });
 
-const PlayCircleFilled = dynamic(() => import('@ant-design/icons/PlayCircleFilled'), {
-	ssr: false,
-});
-
-const MinusSquareFilled = dynamic(() => import('@ant-design/icons/MinusSquareFilled'), {
-	ssr: false,
-});
-
 const QuestionCircleOutlined = dynamic(() => import('@ant-design/icons/QuestionCircleOutlined'), {
 	ssr: false,
 });
@@ -165,15 +157,14 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		? parseSecondsToDurationString(differenceInSeconds(new Date(), new Date(broadcaster.time)))
 		: '';
 
-	const statusIcon = online ? <PlayCircleFilled /> : <MinusSquareFilled />;
 	const statusMessage = online
 		? t('admin.layout.mainLayout.statusOnline', { duration: streamDurationString })
 		: t('admin.layout.mainLayout.statusOffline');
 
 	const statusIndicator = (
-		<div className="online-status-indicator">
+		<div className={classNames('online-status-indicator', { 'is-live': online })}>
+			<span className="status-dot" aria-hidden="true" />
 			<span className="status-label">{statusMessage}</span>
-			<span className="status-icon">{statusIcon}</span>
 		</div>
 	);
 
@@ -475,9 +466,8 @@ export const MainLayout: FC<MainLayoutProps> = ({ children }) => {
 		},
 		{
 			key: 'logout',
-			// Destroys the Authelia session (Basic auth is injected by Nginx,
-			// so logging out of Authelia is the effective logout)
-			label: <a href="/authelia/logout">{t('admin.layout.mainLayout.menu.logout')}</a>,
+			// End the Cloudflare Access session on admin.fiume.co (full navigation).
+			label: <a href="/cdn-cgi/access/logout">{t('admin.layout.mainLayout.menu.logout')}</a>,
 			icon: <LogoutOutlined />,
 		},
 	];

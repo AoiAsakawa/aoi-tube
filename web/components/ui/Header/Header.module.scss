@@ -29,12 +29,8 @@
 
 .logoImage {
 	padding: 0.1rem;
-	display: none;
+	display: block;
 	flex-shrink: 0;
-
-	@include mixins.screen(desktop) {
-		display: block;
-	}
 }
 
 .logo {
@@ -112,13 +108,18 @@
 
 .avatar {
 	display: block;
-	width: 36px;
-	height: 36px;
+	width: 34px;
+	height: 34px;
 	border-radius: 50%;
 	object-fit: cover;
 	background: var(--color-chip-bg);
 	box-sizing: border-box;
 	border: 1px solid var(--color-panel-border);
+
+	@include mixins.screen(tablet) {
+		width: 28px;
+		height: 28px;
+	}
 }
 
 .chatOfflineText {
@@ -194,9 +195,15 @@
 		font-size: 0.65rem;
 	}
 
-	// Silent (test) broadcast: amber instead of red.
+	// Silent (test) broadcast: subtle midnight surface with warm gold accent.
 	&.testBadge {
-		background: #b45309;
+		background: #1a2540;
+		border: 1px solid #d97706;
+		color: #fcd34d;
+
+		&::before {
+			background: #f59e0b;
+		}
 	}
 
 	&::before {

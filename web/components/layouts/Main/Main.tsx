@@ -94,7 +94,7 @@ export const Main: FC = () => {
 	const layoutRef = useRef<HTMLDivElement>(null);
 	const { chatDisabled } = clientConfig;
 	const { videoAvailable } = appState;
-	const { online, streamTitle } = clientStatus;
+	const { online } = clientStatus;
 
 	// Auth check ready state - wait before showing auth modal to prevent flash
 	const [authCheckReady, setAuthCheckReady] = useState(false);
@@ -373,7 +373,6 @@ export const Main: FC = () => {
 	}, []);
 
 	const isProduction = process.env.NODE_ENV === 'production';
-	const headerText = online ? streamTitle || name : name;
 
 	return (
 		<>
@@ -465,7 +464,7 @@ export const Main: FC = () => {
 			<Script strategy="afterInteractive" src="/customjavascript" />
 			<div ref={layoutRef} className={styles.layout}>
 				<Header
-					name={headerText}
+					name={name}
 					chatAvailable={isChatAvailable}
 					chatDisabled={chatDisabled}
 					isHomePage

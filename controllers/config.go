@@ -180,6 +180,12 @@ func getConfigResponseForRequest(r *http.Request) webConfigResponse {
 	// that auth was required, so they mounted a player that could only
 	// receive denied (non-M3U8) playlist responses.
 	requireTwitterAuth := data.GetSocialAuthRequired()
+	// Authenticated admin requests (injected Basic auth via the admin tunnel)
+	// bypass the viewer social-auth gate so operators can test silent mode
+	// without being blocked by the login modal. Never trust query params.
+	if r != nil && isAdminRequest(r) {
+		requireTwitterAuth = false
+	}
 
 	// Check if Discord auth is configured
 	discordAuthConfigured := data.GetDiscordAuthConfig().ClientID != ""

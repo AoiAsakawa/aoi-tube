@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os/exec"
 	"strings"
 	"sync"
@@ -294,29 +295,59 @@ func handleConn(parentCtx context.Context, conn gosrt.Conn, cfg ServerConfig) {
 		}
 	}()
 
-	// Periodic SRT link telemetry logger.
+	// Track the initial broadcaster metadata so periodic SRT telemetry can
+	// publish live measured video bitrate without resetting Time or dimensions.
+	var metaMu sync.Mutex
+	var lastMeta models.Broadcaster
+	hasMeta := false
+
+	// Periodic SRT link telemetry logger + live measured bitrate updater.
 	statsDone := make(chan struct{})
 	go func() {
-		ticker := time.NewTicker(srtStatsLogInterval)
-		defer ticker.Stop()
+		updateTicker := time.NewTicker(5 * time.Second)
+		defer updateTicker.Stop()
+		ticks := 0
 		for {
 			select {
 			case <-statsDone:
 				return
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-updateTicker.C:
+				ticks++
 				var st gosrt.Statistics
 				conn.Stats(&st)
-				log.Infof("SRT stats: rtt=%.1fms recv=%.2fMbps loss=%d retrans=%d drop=%d late=%d undecrypt=%d",
-					st.Instantaneous.MsRTT,
-					st.Instantaneous.MbpsRecvRate,
-					st.Accumulated.PktRecvLoss,
-					st.Accumulated.PktRecvRetrans,
-					st.Accumulated.PktRecvDrop,
-					st.Accumulated.PktRecvLate,
-					st.Accumulated.PktRecvUndecrypt,
-				)
+				if cfg.OnMeta != nil && st.Instantaneous.MbpsRecvRate > 0 {
+					metaMu.Lock()
+					if hasMeta {
+						totalKbps := int(math.Round(st.Instantaneous.MbpsRecvRate * 1000.0))
+						videoKbps := totalKbps - lastMeta.StreamDetails.AudioBitrate
+						if videoKbps < 0 {
+							videoKbps = totalKbps
+						}
+						if videoKbps > 0 {
+							lastMeta.StreamDetails.VideoBitrate = videoKbps
+							snapshot := lastMeta
+							metaMu.Unlock()
+							cfg.OnMeta(snapshot)
+						} else {
+							metaMu.Unlock()
+						}
+					} else {
+						metaMu.Unlock()
+					}
+				}
+				if ticks%6 == 0 { // Log every 30s
+					log.Infof("SRT stats: rtt=%.1fms recv=%.2fMbps loss=%d retrans=%d drop=%d late=%d undecrypt=%d",
+						st.Instantaneous.MsRTT,
+						st.Instantaneous.MbpsRecvRate,
+						st.Accumulated.PktRecvLoss,
+						st.Accumulated.PktRecvRetrans,
+						st.Accumulated.PktRecvDrop,
+						st.Accumulated.PktRecvLate,
+						st.Accumulated.PktRecvUndecrypt,
+					)
+				}
 			}
 		}
 	}()
@@ -324,11 +355,20 @@ func handleConn(parentCtx context.Context, conn gosrt.Conn, cfg ServerConfig) {
 	// FLV stdout pipe -> metadata inspector -> existing pipeline.
 	pipeReader, pipeWriter := io.Pipe()
 	connected := false
+	onMetaTracked := func(b models.Broadcaster) {
+		metaMu.Lock()
+		lastMeta = b
+		hasMeta = true
+		metaMu.Unlock()
+		if cfg.OnMeta != nil {
+			cfg.OnMeta(b)
+		}
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		defer pipeWriter.Close()
-		forwardFLVWithMeta(ffStdout, pipeWriter, remoteAddr, cfg.OnMeta, closeConn)
+		forwardFLVWithMeta(ffStdout, pipeWriter, remoteAddr, onMetaTracked, closeConn)
 	}()
 
 	if cfg.OnConnect != nil {

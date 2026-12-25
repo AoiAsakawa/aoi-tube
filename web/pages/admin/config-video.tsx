@@ -135,7 +135,7 @@ export default function ConfigVideoSettings() {
 			{/* Constant page heading above the tabs so the h1 does not change
 			    when switching tabs. */}
 			<AdminPageHeader title={t('admin.config.video.title')} />
-			<Tabs defaultActiveKey="1" centered items={tabItems} />
+			<Tabs defaultActiveKey="1" items={tabItems} />
 		</>
 	);
 }

@@ -408,7 +408,7 @@ export const Content: FC = () => {
 								offlineMediaHeight={offlineMediaHeight}
 								scheduleText={streamSchedule}
 								lastLive={lastDisconnectTime}
-								hideInlineActions
+								hideInlineActions={false}
 								onNotifyClick={() => setShowNotifyModal(true)}
 								onFollowClick={() => setShowFollowModal(true)}
 								className={styles.offlineBanner}
@@ -417,7 +417,7 @@ export const Content: FC = () => {
 					)}
 					{isStreamLive && (
 						<div className={styles.liveMetaBlock}>
-							{isNarrow && streamTitle && <h1 className={styles.mobileStreamTitle}>{streamTitle}</h1>}
+							{streamTitle && <h1 className={styles.streamTitle}>{streamTitle}</h1>}
 							<Statusbar
 								online={online}
 								lastConnectTime={lastConnectTime}
@@ -476,7 +476,7 @@ export const Content: FC = () => {
 								tags={tags}
 								links={socialHandles}
 								logo="/logo"
-								actions={actionButtons}
+								actions={isStreamLive ? actionButtons : undefined}
 							/>
 						)}
 						{!showMobileLiveTabs &&

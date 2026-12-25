@@ -3,6 +3,7 @@ package transcoder
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -18,8 +19,11 @@ import (
 
 	"github.com/aoiasakawa/aoitube/config"
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/core/recording"
 	"github.com/aoiasakawa/aoitube/utils"
 )
+
+var errThumbnailNotReady = errors.New("thumbnail source segments not ready")
 
 const (
 	thumbnailInitialDelay = 5 * time.Second
@@ -103,6 +107,10 @@ func runThumbnailJob(ctx context.Context, chunkPath string, variantIndex int, fn
 	defer cancel()
 
 	if err := fn(jobCtx, chunkPath, variantIndex); err != nil && ctx.Err() == nil {
+		if errors.Is(err, errThumbnailNotReady) {
+			log.Debugln("Thumbnail skipped:", err)
+			return
+		}
 		log.Errorln("Unable to generate thumbnail:", err)
 	}
 }
@@ -162,6 +170,21 @@ func fireThumbnailGenerator(ctx context.Context, segmentPath string, variantInde
 	framePath := path.Join(segmentPath, strconv.Itoa(variantIndex))
 
 	parts, err := selectThumbnailInputs(framePath, variantIndex)
+	if err != nil && errors.Is(err, os.ErrNotExist) {
+		// In-memory LL-HLS (gohlslib) does not write disk segments under
+		// data/hls/<variant>. Fall back to the active recording directory if
+		// available; otherwise suppress spurious startup error logs.
+		if sessionDir, ok := recording.Get().DVRSessionDir(); ok && sessionDir != "" {
+			recFramePath := path.Join(sessionDir, strconv.Itoa(variantIndex))
+			if recParts, recErr := selectThumbnailInputs(recFramePath, variantIndex); recErr == nil && len(recParts) > 0 {
+				parts, err = recParts, nil
+			} else {
+				return errThumbnailNotReady
+			}
+		} else {
+			return errThumbnailNotReady
+		}
+	}
 	if err != nil || len(parts) == 0 {
 		return err
 	}

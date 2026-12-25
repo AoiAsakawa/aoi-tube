@@ -1,12 +1,12 @@
-import { Spin } from 'antd';
-import { FC, useMemo } from 'react';
+import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import dynamic from '@components/compat/dynamic';
 import { useAppStore } from '../../stores/zustand-store';
 
 import { ChatMessage } from '../../../interfaces/chat-message.model';
 import { SupporterRanking } from '../SupporterRanking/SupporterRanking';
 import styles from './Sidebar.module.scss';
+import dynamic from '@components/compat/dynamic';
+import { useMemo } from 'react';
 
 // Lazy loaded components
 const ChatContainer = dynamic(
@@ -35,6 +35,17 @@ export const Sidebar: FC<SidebarProps> = ({ className }) => {
 	const accessToken = useAppStore(selectAccessToken);
 	const appState = useAppStore(selectAppState);
 
+	const [timedOut, setTimedOut] = useState(false);
+
+	useEffect(() => {
+		if (currentUser) {
+			setTimedOut(false);
+			return undefined;
+		}
+		const timer = setTimeout(() => setTimedOut(true), 8000);
+		return () => clearTimeout(timer);
+	}, [currentUser]);
+
 	// Memoize computed values
 	// Cast to ChatMessage (SocketEvent is the base type of ChatMessage)
 	const messages = useMemo(
@@ -49,8 +60,37 @@ export const Sidebar: FC<SidebarProps> = ({ className }) => {
 
 	if (!currentUser) {
 		return (
-			<aside className={`${styles.root} ${styles.loading} ${className || ''}`}>
-				<Spin spinning size="large" />
+			<aside className={`${styles.root} ${className || ''}`}>
+				<div className={styles.panelHeader}>
+					<span>{t('chat.title')}</span>
+					<span className={styles.connStatus}>
+						<span className={`${styles.connDot} ${timedOut ? styles.connDotWarn : ''}`} />
+						{timedOut ? '接続エラー' : '接続中…'}
+					</span>
+				</div>
+				<div className={styles.skeletonBody}>
+					{timedOut ? (
+						<div className={styles.timeoutBox}>
+							<p className={styles.timeoutText}>チャットに接続できませんでした</p>
+							<button
+								type="button"
+								className={styles.retryBtn}
+								onClick={() => window.location.reload()}
+							>
+								再読み込み
+							</button>
+						</div>
+					) : (
+						<>
+							{[88, 64, 92, 56, 78].map((w, i) => (
+								<div key={i} className={styles.skeletonRow}>
+									<span className={styles.skeletonAvatar} />
+									<span className={styles.skeletonLine} style={{ width: `${w}%` }} />
+								</div>
+							))}
+						</>
+					)}
+				</div>
 			</aside>
 		);
 	}
@@ -61,9 +101,14 @@ export const Sidebar: FC<SidebarProps> = ({ className }) => {
 			{/* Public supporter ranking above the chat (renders nothing until there
 			    is data). */}
 			<SupporterRanking />
-			{/* Slim column header so the docked chat reads as a labeled panel
-			    instead of an unexplained empty strip. */}
-			<div className={styles.panelHeader}>{t('chat.title')}</div>
+			{/* Labeled column header with live connection status dot. */}
+			<div className={styles.panelHeader}>
+				<span>{t('chat.title')}</span>
+				<span className={styles.connStatus}>
+					<span className={`${styles.connDot} ${isChatAvailable ? styles.connDotOk : ''}`} />
+					{isChatAvailable ? '接続済み' : '接続中…'}
+				</span>
+			</div>
 			{/* Flex-fill wrapper: the chat container sizes itself to 100% of its
 			    parent, so without this the header's height pushed the input row
 			    below the viewport. */}

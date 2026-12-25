@@ -53,42 +53,43 @@
 	--radius-lg: 16px; // hero panels, player container, page panels
 	--radius-pill: 999px; // pill buttons, status pills
 
-	// Neutral broadcast-console palette (Astra 6.3 + Opus 5.6).
-	// Primary brand purple is reserved for filled actions, selection and focus;
-	// links use a high-contrast lavender in dark mode.
+	// Aoi Azure — Midnight & Sky palette (3-party consensus: Astra 6.3 + Opus 5.6 + Gemini).
+	// Primary azure is reserved for filled actions, selection and focus;
+	// dark-mode links use high-contrast sky blue; red is reserved for LIVE and errors.
 	--gradient-primary: var(--theme-color-action);
-	--gradient-dark: #101116;
-	--gradient-live: #e11d48;
+	--gradient-dark: #0b1120;
+	--gradient-live: #dc2626;
 	--shadow-card: none;
 	--shadow-hover: none;
-	--shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.45); // modals / floating chrome
+	--shadow-panel: 0 12px 32px rgba(4, 9, 20, 0.55); // modals / floating chrome
 	--transition-smooth: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
 
-	--color-panel-bg-translucent: rgba(24, 26, 33, 0.94);
+	--color-panel-bg-translucent: rgba(17, 27, 46, 0.94);
 
 	// Semantic surface tokens (dark default; light overrides below).
-	--surface-0: #101116;
-	--surface-1: #181a21;
-	--surface-2: #22252e;
-	--color-panel-bg: #181a21; // panel / header / card surface
-	--color-panel-bg-alt: #22252e; // raised / table headers / secondary surface
-	--color-panel-bg-deep: #101116; // app canvas
-	--color-panel-text: #f1f2f6; // primary text on panels
-	--color-panel-text-muted: #a3a8b8; // secondary text on panels
-	--color-panel-border: #3e4352; // strong borders / dividers
-	--color-panel-border-soft: #2e323d; // subtle structural separators
-	--color-field-bg: #22252e; // input / select / dropdown background
-	--color-field-border: #6b7080; // input borders (~3.5:1 on container)
-	--color-field-placeholder: #8b91a3; // readable placeholders
-	--color-chip-bg: #262a35; // tags / inline code chips
-	--color-hover-bg: rgba(255, 255, 255, 0.08); // hover overlay on panels
-	--color-panel-link: #a594ff; // readable link text on dark surfaces (~7.4:1)
-	--color-panel-link-hover: #c4b5fd; // link hover on dark surfaces
-	--color-overlay-faint: rgba(255, 255, 255, 0.04);
-	--color-overlay-soft: rgba(255, 255, 255, 0.08);
-	--color-overlay-medium: rgba(255, 255, 255, 0.16);
-	--color-overlay-strong: rgba(255, 255, 255, 0.3);
-	--color-scrollbar-thumb: rgba(255, 255, 255, 0.22);
+	--surface-0: #0b1120;
+	--surface-1: #111b2e;
+	--surface-2: #17243b;
+	--surface-3: #20314d;
+	--color-panel-bg: #111b2e; // panel / header / card surface
+	--color-panel-bg-alt: #17243b; // raised / table headers / secondary surface
+	--color-panel-bg-deep: #0b1120; // app canvas
+	--color-panel-text: #f1f5ff; // primary text on panels
+	--color-panel-text-muted: #a4b5d1; // secondary text on panels
+	--color-panel-border: #324566; // strong borders / dividers
+	--color-panel-border-soft: #253552; // subtle structural separators
+	--color-field-bg: #17243b; // input / select / dropdown background
+	--color-field-border: #5e7498; // input borders (>=3.2:1 on container)
+	--color-field-placeholder: #8ca0bf; // readable placeholders
+	--color-chip-bg: #1e2e4a; // tags / inline code chips
+	--color-hover-bg: rgba(127, 181, 255, 0.1); // hover overlay on panels
+	--color-panel-link: #7fb5ff; // readable link text on dark surfaces (~8.2:1)
+	--color-panel-link-hover: #a6ccff; // link hover on dark surfaces
+	--color-overlay-faint: rgba(241, 245, 255, 0.04);
+	--color-overlay-soft: rgba(241, 245, 255, 0.08);
+	--color-overlay-medium: rgba(241, 245, 255, 0.16);
+	--color-overlay-strong: rgba(241, 245, 255, 0.3);
+	--color-scrollbar-thumb: rgba(164, 181, 209, 0.28);
 
 	// Save-status indicator colors consumed by
 	// public/styles/admin/form-misc-elements.css. Semantic (theme-invariant)
@@ -731,38 +732,41 @@ div.ant-modal-container {
    dark card.
    ================================================ */
 :root[data-theme='light'] {
-	--gradient-dark: #f6f7f9;
-	--shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
-	--shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.08);
-	--shadow-panel: 0 12px 32px rgba(15, 23, 42, 0.14);
+	--gradient-dark: #f4f7fc;
+	--shadow-card: 0 1px 2px rgba(15, 27, 51, 0.05);
+	--shadow-hover: 0 4px 12px rgba(15, 27, 51, 0.08);
+	--shadow-panel: 0 12px 32px rgba(15, 27, 51, 0.14);
 	--color-panel-bg-translucent: rgba(255, 255, 255, 0.94);
 
-	// Surface tokens (see declarations at the top of this file)
-	--surface-0: #f6f7f9;
+	// Aoi Azure light surface tokens
+	--surface-0: #f4f7fc;
 	--surface-1: #ffffff;
-	--surface-2: #eef0f4;
+	--surface-2: #ecf2fa;
+	--surface-3: #e2ecfa;
 	--color-panel-bg: #ffffff;
-	--color-panel-bg-alt: #eef0f4;
-	--color-panel-bg-deep: #f6f7f9;
-	--color-panel-text: #181b24;
-	--color-panel-text-muted: #525c70;
-	--color-panel-border: #c5cbd8;
-	--color-panel-border-soft: #dde1e8;
+	--color-panel-bg-alt: #ecf2fa;
+	--color-panel-bg-deep: #f4f7fc;
+	--color-panel-text: #0f1b33;
+	--color-panel-text-muted: #4a5d7a;
+	--color-panel-border: #c2d1e6;
+	--color-panel-border-soft: #d5e0f0;
 	--color-field-bg: #ffffff;
-	--color-field-border: #c5cbd8;
-	--color-field-placeholder: #6b7280;
-	--color-chip-bg: #eef0f4;
-	--color-hover-bg: rgba(15, 23, 42, 0.05);
-	--color-panel-link: #5834cd;
-	--color-panel-link-hover: #4824b8;
-	--color-overlay-faint: rgba(15, 23, 42, 0.03);
-	--color-overlay-soft: rgba(15, 23, 42, 0.06);
-	--color-overlay-medium: rgba(15, 23, 42, 0.12);
-	--color-overlay-strong: rgba(15, 23, 42, 0.24);
-	--color-scrollbar-thumb: rgba(15, 23, 42, 0.24);
+	--color-field-border: #7084a6;
+	--color-field-placeholder: #5c6f8e;
+	--color-chip-bg: #e2ecfa;
+	--color-hover-bg: rgba(29, 78, 216, 0.06);
+	--color-panel-link: #1d4ed8;
+	--color-panel-link-hover: #1e40af;
+	--theme-color-action: #1d4ed8;
+	--theme-color-action-hover: #1e40af;
+	--color-overlay-faint: rgba(15, 27, 51, 0.03);
+	--color-overlay-soft: rgba(15, 27, 51, 0.06);
+	--color-overlay-medium: rgba(15, 27, 51, 0.12);
+	--color-overlay-strong: rgba(15, 27, 51, 0.24);
+	--color-scrollbar-thumb: rgba(15, 27, 51, 0.24);
 
 	// Chat notification text (join/part/name-change lines)
-	--theme-color-components-chat-text: #525c70;
+	--theme-color-components-chat-text: #4a5d7a;
 
 	// Chat username colors tuned for contrast on white.
 	--theme-color-users-0: #c51f40;
@@ -771,7 +775,7 @@ div.ant-modal-container {
 	--theme-color-users-3: #1f7a09;
 	--theme-color-users-4: #06747d;
 	--theme-color-users-5: #0b63ab;
-	--theme-color-users-6: #5243c2;
+	--theme-color-users-6: #1d4ed8;
 	--theme-color-users-7: #a21caf;
 }
 

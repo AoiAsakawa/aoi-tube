@@ -1,23 +1,24 @@
 @use '../../../styles/mixins.scss' as mixins;
 
 .banner {
-	display: flex;
-	flex-direction: row;
+	display: grid;
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 	align-items: center;
-	gap: 1.5rem;
+	gap: 2rem;
 	box-sizing: border-box;
 	width: 100%;
-	padding: 1.5rem 2rem;
-	background: var(--color-panel-bg);
+	padding: 2rem 2.25rem;
+	background:
+		radial-gradient(ellipse at 85% 15%, rgba(59, 130, 246, 0.14), transparent 60%),
+		var(--color-panel-bg);
 	border: 1px solid var(--color-panel-border-soft);
-	border-radius: var(--radius-md);
+	border-radius: 20px;
 	color: var(--color-panel-text);
 
 	@include mixins.screen(tablet) {
-		flex-direction: column;
-		align-items: stretch;
+		grid-template-columns: 1fr;
 		padding: 1.25rem 1rem;
-		gap: 1rem;
+		gap: 1.25rem;
 		border-left: none;
 		border-right: none;
 		border-radius: 0;
@@ -25,17 +26,17 @@
 }
 
 .mediaContainer {
-	flex: 0 0 auto;
-	width: min(380px, 42%);
+	width: 100%;
 	aspect-ratio: 16 / 9;
-	max-height: 40vh;
+	max-height: 46vh;
 	contain: layout paint;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: var(--radius-md);
+	border-radius: 14px;
 	overflow: hidden;
-	background: #000;
+	background: #050a14;
+	border: 1px solid var(--color-panel-border-soft);
 
 	@include mixins.screen(tablet) {
 		width: 100%;

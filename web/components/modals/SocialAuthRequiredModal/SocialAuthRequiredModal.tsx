@@ -60,7 +60,7 @@ export const SocialAuthRequiredModal: FC<SocialAuthRequiredModalProps> = ({
 	githubEnabled,
 	onClose,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const enabledCount = [xEnabled, discordEnabled, googleEnabled, githubEnabled].filter(
 		Boolean,
 	).length;
@@ -82,8 +82,9 @@ export const SocialAuthRequiredModal: FC<SocialAuthRequiredModalProps> = ({
 			if (discordEnabled) providers.push('Discord');
 			if (googleEnabled) providers.push('Google');
 			if (githubEnabled) providers.push('GitHub');
+			const sep = i18n.language.startsWith('ja') || i18n.language.startsWith('zh') ? '・' : ', ';
 			return t('modals.socialAuthRequired.descriptionMulti', {
-				providers: providers.join('、'),
+				providers: providers.join(sep),
 			});
 		}
 		if (xEnabled) return t('modals.common.authRequiredDescription', { provider: 'X' });
@@ -92,7 +93,7 @@ export const SocialAuthRequiredModal: FC<SocialAuthRequiredModalProps> = ({
 		return t('modals.common.authRequiredDescription', { provider: 'GitHub' });
 	};
 
-	const btnStyle = { width: '100%', maxWidth: '260px', minHeight: '42px', gap: '8px' };
+	const btnStyle = { width: '100%', maxWidth: '280px', minHeight: '44px', gap: '10px', borderRadius: '10px' };
 
 	return (
 		<ViewerDialog open closable={!!onClose} onClose={onClose} titleId="social-auth-title" maxWidth={460}>

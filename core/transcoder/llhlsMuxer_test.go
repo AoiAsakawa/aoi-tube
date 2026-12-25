@@ -141,3 +141,24 @@ func TestLLHLSPartTargetStableAt490ms(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeHLSQuery(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"empty", "", ""},
+		{"strips cachebust keeps token and hls", "accessToken=abc123&cachebust=deadbeef&_HLS_msn=42&_HLS_part=3&_HLS_skip=YES&foo=bar", "_HLS_msn=42&_HLS_part=3&_HLS_skip=YES&accessToken=abc123"},
+		{"strips only cachebust", "cachebust=12345678&_=999", ""},
+		{"keeps duplicate first value", "accessToken=first&accessToken=second&t=123", "accessToken=first"},
+		{"handles empty token", "accessToken=&_HLS_msn=7", "_HLS_msn=7"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sanitizeHLSQuery(tc.raw); got != tc.want {
+				t.Fatalf("sanitizeHLSQuery(%q) = %q, want %q", tc.raw, got, tc.want)
+			}
+		})
+	}
+}

@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aoiasakawa/aoitube/activitypub/persistence"
 	"github.com/aoiasakawa/aoitube/core/data"
+	"github.com/aoiasakawa/aoitube/models"
 )
 
 func setupSilentModeTestDB(t *testing.T) {
@@ -100,5 +102,38 @@ func TestHandleWebRTCOfferGatesBeforeOnlineCheck(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "視聴する権限がありません") {
 		t.Fatalf("unexpected response body: %s", rec.Body.String())
+	}
+}
+
+func TestConfigAdminBypassesSocialAuthGate(t *testing.T) {
+	setupSilentModeTestDB(t)
+	persistence.Setup(data.GetDatastore())
+	if err := data.SetRequireTwitterAuth(true); err != nil {
+		t.Fatalf("SetRequireTwitterAuth: %v", err)
+	}
+	if err := data.SetGoogleAuthConfig(models.GoogleAuthConfiguration{ClientID: "test-client", ClientSecret: "test-secret"}); err != nil {
+		t.Fatalf("SetGoogleAuthConfig: %v", err)
+	}
+	if err := data.SetHLSBaseURL("https://media.fiume.co"); err != nil {
+		t.Fatalf("SetHLSBaseURL: %v", err)
+	}
+
+	anonReq := httptest.NewRequest(http.MethodGet, "/api/config?preview=1", nil)
+	anonCfg := getConfigResponseForRequest(anonReq)
+	if !anonCfg.Authentication.RequireTwitterAuth {
+		t.Errorf("anonymous ?preview=1 must keep RequireTwitterAuth=true")
+	}
+	if anonCfg.HLSBaseURL != "https://media.fiume.co" {
+		t.Errorf("anonymous HLSBaseURL = %q, want https://media.fiume.co", anonCfg.HLSBaseURL)
+	}
+
+	adminReq := httptest.NewRequest(http.MethodGet, "/api/config?preview=1", nil)
+	adminReq.SetBasicAuth("admin", "test-admin-pw")
+	adminCfg := getConfigResponseForRequest(adminReq)
+	if adminCfg.Authentication.RequireTwitterAuth {
+		t.Errorf("authenticated admin request must bypass RequireTwitterAuth")
+	}
+	if adminCfg.HLSBaseURL != "" {
+		t.Errorf("authenticated admin request must keep HLSBaseURL empty, got %q", adminCfg.HLSBaseURL)
 	}
 }

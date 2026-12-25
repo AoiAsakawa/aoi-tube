@@ -178,19 +178,18 @@ DROPDOWN
 		background: rgba(255, 255, 255, 0.05);
 	}
 
-	&.ant-tabs-tab-active {
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		border-bottom: none;
+		&.ant-tabs-tab-active {
+			background: transparent;
+			border: none;
 
-		.ant-tabs-tab-btn {
-			color: #ffffff !important;
+			.ant-tabs-tab-btn {
+				color: var(--color-panel-text) !important;
 
-			&:hover {
-				color: #c4b5fd !important;
+				&:hover {
+					color: var(--color-panel-link) !important;
+				}
 			}
 		}
-	}
 
 	.ant-tabs-tab-btn {
 		color: inherit !important;
@@ -436,12 +435,12 @@ th {
 		color: var(--color-panel-text) !important;
 
 		&:hover {
-			color: #667eea !important;
+			color: var(--color-panel-link) !important;
 		}
 
 		&.ant-radio-button-wrapper-checked {
-			background: #667eea !important;
-			border-color: #667eea !important;
+			background: var(--theme-color-action) !important;
+			border-color: var(--theme-color-action) !important;
 			color: white !important;
 		}
 	}
@@ -458,8 +457,8 @@ th {
 
 		&:hover {
 			background: var(--color-panel-border) !important;
-			border-color: #667eea !important;
-			color: #667eea !important;
+			border-color: var(--color-panel-link) !important;
+			color: var(--color-panel-link) !important;
 		}
 	}
 }
@@ -810,16 +809,15 @@ div.admin-dark-dropdown,
 		}
 
 		&.ant-tabs-tab-active {
-			background: rgba(0, 0, 0, 0.05);
-			border: 1px solid rgba(0, 0, 0, 0.08);
-			border-bottom: none;
+			background: transparent;
+			border: none;
 
 			.ant-tabs-tab-btn {
-				color: #1a202c !important;
+				color: var(--color-panel-text) !important;
 				text-shadow: none;
 
 				&:hover {
-					color: #6544e9 !important;
+					color: var(--color-panel-link) !important;
 				}
 			}
 		}

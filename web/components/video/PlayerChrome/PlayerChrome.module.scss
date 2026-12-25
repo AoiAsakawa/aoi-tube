@@ -23,15 +23,21 @@
 	cursor: pointer;
 }
 
-// Bottom gradient so controls stay legible over bright video.
+// Strong bottom gradient (no backdrop-filter) so controls stay legible over
+// bright video and lower-third captions without GPU blur overhead.
 .gradient {
 	position: absolute;
 	left: 0;
 	right: 0;
 	bottom: 0;
-	height: 120px;
+	height: 112px;
 	pointer-events: none;
-	background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0) 100%);
+	background: linear-gradient(
+		to top,
+		rgba(5, 10, 20, 0.92) 0%,
+		rgba(5, 10, 20, 0.5) 55%,
+		rgba(5, 10, 20, 0) 100%
+	);
 	opacity: 1;
 	transition: opacity 0.2s ease;
 }
@@ -54,7 +60,7 @@
 	transition: background 0.15s ease;
 
 	&:hover {
-		background: #f00; // YouTube red on hover
+		background: #dc2626;
 	}
 }
 
@@ -146,7 +152,7 @@
 	left: 0;
 	top: 0;
 	bottom: 0;
-	background: #f00;
+	background: #dc2626;
 	border-radius: 2px;
 }
 
@@ -157,7 +163,7 @@
 	width: 12px;
 	height: 12px;
 	transform: translateY(-50%) scale(0);
-	background: #f00;
+	background: #dc2626;
 	border-radius: 50%;
 	transition: transform 0.1s ease;
 
@@ -265,35 +271,39 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 600;
-	padding: 0 6px;
-	text-transform: uppercase;
+	padding: 3px 10px;
+	border-radius: 999px;
+	background: rgba(11, 17, 32, 0.88);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	color: #f1f5ff;
+	letter-spacing: 0.03em;
+	white-space: nowrap;
 }
 
 .liveDot {
-	width: 8px;
-	height: 8px;
+	width: 7px;
+	height: 7px;
 	border-radius: 50%;
-	background: #f00;
+	background: #ef4444;
+	flex-shrink: 0;
 }
 
-// Live DVR: the LIVE label doubles as a "return to live edge" button. Red while
-// riding the edge, muted grey (with a grey dot) while rewound.
+// Live indicator doubles as a "return to live edge" button when rewound or behind.
 .liveButton {
-	background: none;
-	border: 0;
-	color: inherit;
 	cursor: pointer;
 	font: inherit;
+	font-size: 12px;
 	font-weight: 600;
 }
 
 .liveBehind {
-	color: rgba(255, 255, 255, 0.6);
+	color: #cbd5e1;
+	background: rgba(17, 27, 46, 0.92);
 
 	.liveDot {
-		background: rgba(255, 255, 255, 0.5);
+		background: #94a3b8;
 	}
 }
 
@@ -306,11 +316,12 @@
 	position: absolute;
 	right: 0;
 	bottom: 48px;
-	min-width: 180px;
+	min-width: 204px;
 	padding: 6px 0;
-	background: rgba(28, 28, 28, 0.95);
-	border-radius: 8px;
-	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+	background: rgba(17, 27, 46, 0.96);
+	border: 1px solid rgba(127, 181, 255, 0.22);
+	border-radius: 10px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 	font-size: 13px;
 	overflow: hidden;
 }
@@ -350,9 +361,33 @@
 
 .menuItemActive {
 	font-weight: 700;
+	color: #93c5fd;
 
 	&::before {
 		content: '✓';
-		color: #fff;
+		color: #7fb5ff;
 	}
+}
+
+.infoSection {
+	margin-top: 4px;
+	padding: 8px 16px 4px;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.infoRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 2px 0;
+	color: #9fb0cc;
+}
+
+.infoValue {
+	color: #f1f5ff;
+	font-weight: 600;
+	white-space: nowrap;
 }

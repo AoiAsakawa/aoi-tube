@@ -16,7 +16,6 @@ import {
 import { useIsVideoPlaying, useSetIsVideoPlaying } from '../../stores/zustand-store';
 import styles from './OwncastPlayer.module.scss';
 import { ComponentError } from '../../ui/ComponentError/ComponentError';
-import { ProtocolBadge } from '../ProtocolBadge';
 import { PlayerChrome, QualityOption } from '../PlayerChrome/PlayerChrome';
 import { ProtocolInfo } from '../../../interfaces/server-status.model';
 
@@ -42,10 +41,11 @@ export type OwncastPlayerProps = {
 	hlsBaseUrl?: string;
 };
 
-// Append the chat access token (and a cachebuster on playlists) to same-origin
-// HLS requests — or the server-configured dedicated hlsBaseUrl origin — so
-// moderators/authenticated viewers work seamlessly across media subdomains.
-// Never sent to arbitrary external CDN hosts.
+// Append the chat access token to same-origin HLS requests — or the
+// server-configured dedicated hlsBaseUrl origin — so moderators/authenticated
+// viewers work seamlessly across media subdomains. Never append random
+// cachebusters: gohlslib copies query strings onto init/part/preload URIs,
+// which forces repeated init.mp4 refetches and breaks EXT-X-PRELOAD-HINT.
 const decorateHlsUrl = (url: string, hlsBaseUrl?: string): string => {
 	try {
 		const u = new URL(url, window.location.origin);
@@ -66,9 +66,6 @@ const decorateHlsUrl = (url: string, hlsBaseUrl?: string): string => {
 		const token = window.localStorage.getItem('accessToken');
 		if (token) {
 			u.searchParams.set('accessToken', token);
-		}
-		if (u.pathname.endsWith('.m3u8')) {
-			u.searchParams.set('cachebust', Math.random().toString(16).slice(2, 10));
 		}
 		return u.toString();
 	} catch {
@@ -280,20 +277,20 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 						}
 					: {
 							lowLatencyMode: true,
-							backBufferLength: 15,
+							enableWorker: true,
+							// 3-party tuned LL-HLS parameters for smooth 59.94fps playback over
+							// JP<->HK RTT ~85ms without 1.05x catch-up frame drops.
+							liveSyncDuration: 2.5,
+							liveMaxLatencyDuration: 8,
+							liveSyncOnStallIncrease: 0.5,
+							maxLiveSyncPlaybackRate: 1,
+							backBufferLength: 30,
 							liveDurationInfinity: true,
-							// LL-HLS delivers parts progressively, so hls.js measures a
-							// throughput of roughly the CURRENT rendition's bitrate rather
-							// than the true link capacity. With the default up/down factors
-							// (0.7/0.95) every rung then looks unsustainable and ABR cascades
-							// down to 360p and can't climb back. Seed a high initial estimate
-							// and widen the factors to 1.4 so a rung whose bitrate is at or
-							// just above the measured throughput still counts as sustainable —
-							// a genuinely starved link is still dropped by the
-							// buffer-starvation path.
-							abrEwmaDefaultEstimate: 10_000_000,
-							abrBandWidthFactor: 1.4,
-							abrBandWidthUpFactor: 1.4,
+							startLevel: -1,
+							capLevelOnFPSDrop: false,
+							abrEwmaDefaultEstimate: 6_000_000,
+							abrBandWidthFactor: 0.9,
+							abrBandWidthUpFactor: 0.75,
 							xhrSetup: (xhr: XMLHttpRequest, url: string) => {
 								const decorated = decorateHlsUrl(url, hlsBaseUrl);
 								if (decorated !== url) {
@@ -353,7 +350,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 						if (now - lastSwitchAt >= 300_000) {
 							retryDelayMs = 30_000;
 						}
-						if (now - lastDisturbanceAt < retryDelayMs) {
+						if (now - lastDisturbanceAt < Math.max(20_000, retryDelayMs)) {
 							return;
 						}
 						const ordered = sortedLevelsByQuality();
@@ -361,7 +358,12 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 						if (pos < 0 || pos >= ordered.length - 1) {
 							return;
 						}
-						// Require at least 2s of forward buffer before trying one rung higher.
+						// Match LL-HLS target latency (~2.5s) instead of a fixed 2.0s gate
+						// that never fired when riding the live edge.
+						const minBuffer = Math.max(1.0, (hls.targetLatency || 2.5) * 0.45);
+						if (video.readyState < 3 || video.seeking) {
+							return;
+						}
 						let bufferedAhead = 0;
 						for (let i = 0; i < video.buffered.length; i += 1) {
 							if (
@@ -372,7 +374,7 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 								break;
 							}
 						}
-						if (bufferedAhead < 2.0) {
+						if (bufferedAhead < minBuffer) {
 							return;
 						}
 						const next = ordered[pos + 1];
@@ -525,6 +527,13 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 	const handleGoLive = () => {
 		if (dvrMode) {
 			setDvrMode(false);
+			return;
+		}
+		const hls = hlsRef.current;
+		const el = videoRef.current;
+		if (hls && el && typeof hls.liveSyncPosition === 'number' && Number.isFinite(hls.liveSyncPosition)) {
+			el.currentTime = hls.liveSyncPosition;
+			el.play().catch(() => {});
 		}
 	};
 
@@ -587,16 +596,29 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 		videoStats?.latencyMs && videoStats.latencyMs > 0
 			? `${(videoStats.latencyMs / 1000).toFixed(1)}s`
 			: null;
-	const badgeProtocol = protocol
-		? {
-				...protocol,
-				expectedLatency: videoStats
-					? `${measuredLatency ?? protocol.expectedLatency} · ${videoStats.height}p${
-							videoStats.fps || ''
-						}`
-					: protocol.expectedLatency,
-			}
-		: protocol;
+	const behindLiveEdge = !dvrMode && (videoStats?.latencyMs ?? 0) > 6000;
+	const streamInfoLines: { label: string; value: string }[] = [
+		{
+			label: 'Protocol',
+			value: (protocol?.activeProtocol || 'll-hls').toUpperCase(),
+		},
+		...(videoStats?.height
+			? [
+					{
+						label: 'Resolution',
+						value: `${videoStats.height}p${videoStats.fps ? ` · ${videoStats.fps} fps` : ''}`,
+					},
+				]
+			: []),
+		...(measuredLatency || protocol?.expectedLatency
+			? [
+					{
+						label: 'Latency',
+						value: measuredLatency ?? protocol?.expectedLatency ?? '',
+					},
+				]
+			: []),
+	];
 
 	// ABR options for the PlayerChrome settings menu (only when there's a choice).
 	const qualityOptions: QualityOption[] | undefined =
@@ -653,10 +675,9 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 								}
 							}}
 						/>
-						<ProtocolBadge protocol={badgeProtocol} />
-						{/* Only mount the control chrome once playback has begun. Before
-						    that the poster below owns the single play affordance;
-						    rendering both showed two overlapping play buttons. */}
+						{/* Technical protocol/latency/resolution info moved into the
+						    PlayerChrome settings menu so it never collides with captions
+						    or video overlays. Only mount the chrome once playback begins. */}
 						{started && (
 							<PlayerChrome
 								videoRef={videoRef}
@@ -666,9 +687,10 @@ export const OwncastPlayer: FC<OwncastPlayerProps> = ({
 								onSelectQuality={applyQuality}
 								dvrEnabled={dvrAvailable}
 								dvrDuration={dvrDuration}
-								atLiveEdge={!dvrMode}
+								atLiveEdge={!dvrMode && !behindLiveEdge}
 								onSeekDvr={handleSeekDvr}
 								onGoLive={handleGoLive}
+								streamInfo={streamInfoLines}
 							/>
 						)}
 						{/* Shown when the stream auto-started muted (browsers block

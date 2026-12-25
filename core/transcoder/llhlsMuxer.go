@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -173,6 +174,7 @@ func (m *LLHLSMuxerManager) serveConnection(r *llhlsRendition, conn net.Conn) {
 	muxer := &gohlslib.Muxer{
 		Variant:            gohlslib.MuxerVariantLowLatency,
 		Tracks:             tracks,
+		SegmentCount:       10,
 		SegmentMinDuration: time.Duration(m.segSeconds) * time.Second,
 		PartMinDuration:    time.Duration(m.partMS) * time.Millisecond,
 	}
@@ -285,15 +287,35 @@ func (m *LLHLSMuxerManager) Serve(w http.ResponseWriter, req *http.Request, rela
 		w.WriteHeader(http.StatusNotFound)
 		return true
 	}
-	// gohlslib's Handle dispatches on the request path's last element. Clone the
-	// REAL request (keeping its context and query) rather than fabricating one
-	// with httptest: the real context is cancelled when the client disconnects or
-	// aborts a pending blocking reload (which happens on every quality switch), so
-	// gohlslib stops holding that long-poll instead of leaking a blocked goroutine.
+	// gohlslib's Handle dispatches on the request path's last element and copies
+	// RawQuery onto emitted init/segment/part/preload URIs. Whitelist only
+	// LL-HLS control params and accessToken so random cachebusters can never
+	// bust init.mp4 or break EXT-X-PRELOAD-HINT URL matching.
 	inner := req.Clone(req.Context())
-	inner.URL.Path = "/" + file // RawQuery (_HLS_msn/_HLS_part) is preserved by Clone
+	inner.URL.Path = "/" + file
+	inner.URL.RawQuery = sanitizeHLSQuery(req.URL.RawQuery)
 	muxer.Handle(w, inner)
 	return true
+}
+
+// sanitizeHLSQuery retains only LL-HLS blocking-reload parameters and the
+// viewer accessToken, stripping cachebusters or arbitrary query parameters so
+// gohlslib emits stable, cacheable init/part/segment URIs.
+func sanitizeHLSQuery(rawQuery string) string {
+	if rawQuery == "" {
+		return ""
+	}
+	src, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return ""
+	}
+	dst := make(url.Values, 4)
+	for _, key := range []string{"_HLS_msn", "_HLS_part", "_HLS_skip", "accessToken"} {
+		if vals, ok := src[key]; ok && len(vals) > 0 && vals[0] != "" {
+			dst.Set(key, vals[0])
+		}
+	}
+	return dst.Encode()
 }
 
 func (m *LLHLSMuxerManager) renditionByIndexString(s string) *llhlsRendition {

@@ -29,14 +29,17 @@ export const SocialLinks: FC<SocialLinksProps> = ({ links }) => {
 						key={link.platform}
 						href={link.url}
 						className={styles.link}
+						data-platform={(link.platform || '').toLowerCase()}
+						aria-label={link.platform}
+						title={link.platform}
 						target="_blank"
 						rel="noreferrer me"
 					>
 						<img
 							src={link.icon || '/img/platformlogos/default.svg'}
-							alt={link.platform}
-							width="30"
-							height="30"
+							alt=""
+							width="24"
+							height="24"
 						/>
 					</a>
 				))}

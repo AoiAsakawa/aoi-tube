@@ -32,6 +32,9 @@ export interface PlayerChromeProps {
 	atLiveEdge?: boolean;
 	onSeekDvr?: (seconds: number) => void;
 	onGoLive?: () => void;
+	// Optional technical stream metadata shown inside the settings menu instead
+	// of floating over the video frame.
+	streamInfo?: { label: string; value: string }[];
 }
 
 const formatTime = (seconds: number): string => {
@@ -84,6 +87,7 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 	atLiveEdge = true,
 	onSeekDvr,
 	onGoLive,
+	streamInfo,
 }) => {
 	const { t } = useTranslation();
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -357,6 +361,7 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 
 	const hasQuality = !!(qualities && qualities.length > 0);
 	const hasRates = !!(rates && rates.length > 0);
+	const hasInfo = !!(streamInfo && streamInfo.length > 0);
 	// Only show the intermediate "category" menu when there's more than one kind
 	// of setting. With a single kind (live = quality only, VOD = speed only) the
 	// gear opens that list directly, so it's one click instead of two.
@@ -370,6 +375,8 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 			setMenu('quality');
 		} else if (hasRates) {
 			setMenu('speed');
+		} else if (hasInfo) {
+			setMenu('root');
 		}
 	};
 
@@ -482,9 +489,9 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 							/>
 						</div>
 
-						{isLive && dvrEnabled ? (
-							// YouTube-style live control: a red dot at the edge, grey while
-							// rewound (showing how far behind), and clicking jumps back to live.
+						{isLive && (dvrEnabled || !atLiveEdge) ? (
+							// Live indicator doubles as a "return to live edge" button when
+							// rewound (DVR) or drifted behind (>6s with playbackRate=1).
 							<button
 								type="button"
 								className={classNames(styles.live, styles.liveButton, {
@@ -494,7 +501,11 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 								aria-label={t('video.chrome.backToLive')}
 							>
 								<span className={styles.liveDot} />
-								{atLiveEdge ? t('video.chrome.live') : `-${formatTime(behindLiveSeconds)}`}
+								{atLiveEdge
+									? t('video.chrome.live')
+									: dvrEnabled
+										? `-${formatTime(behindLiveSeconds)}`
+										: t('video.chrome.backToLive')}
 							</button>
 						) : isLive ? (
 							<span className={styles.live}>
@@ -509,7 +520,7 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 					</div>
 
 					<div className={styles.right}>
-						{((qualities && qualities.length > 0) || (rates && rates.length > 0)) && (
+						{(hasQuality || hasRates || hasInfo) && (
 							<div className={styles.settings} ref={settingsRef}>
 								<button
 									ref={settingsBtnRef}
@@ -589,6 +600,17 @@ export const PlayerChrome: FC<PlayerChromeProps> = ({
 													</button>
 												))}
 											</>
+										)}
+
+										{hasInfo && (menu === 'root' || menu === 'quality' || menu === 'speed') && (
+											<div className={styles.infoSection}>
+												{streamInfo!.map(item => (
+													<div key={item.label} className={styles.infoRow}>
+														<span>{item.label}</span>
+														<span className={styles.infoValue}>{item.value}</span>
+													</div>
+												))}
+											</div>
 										)}
 									</div>
 								)}

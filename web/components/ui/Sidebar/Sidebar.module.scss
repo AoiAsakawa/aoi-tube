@@ -24,17 +24,118 @@
 
 .root > .panelHeader {
 	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
 	height: auto;
-	padding: 10px 14px;
-	font-size: 0.78rem;
-	font-weight: 600;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	color: var(--color-panel-text-muted);
+	padding: 12px 14px;
+	font-size: 0.8rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: var(--color-panel-text);
 	border-bottom: 1px solid var(--color-panel-border-soft);
 
 	@include mixins.screen(tablet) {
 		display: none;
+	}
+}
+
+.connStatus {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.72rem;
+	font-weight: 500;
+	color: var(--color-panel-text-muted);
+	white-space: nowrap;
+}
+
+.connDot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--color-panel-text-muted);
+}
+
+.connDotOk {
+	background: #22c55e;
+}
+
+.connDotWarn {
+	background: #f59e0b;
+}
+
+.skeletonBody {
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 16px 14px;
+}
+
+.skeletonRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.skeletonAvatar {
+	width: 24px;
+	height: 24px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: var(--color-chip-bg);
+}
+
+.skeletonLine {
+	height: 12px;
+	border-radius: 6px;
+	background: var(--color-chip-bg);
+	animation: chatPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes chatPulse {
+	0%,
+	100% {
+		opacity: 0.9;
+	}
+	50% {
+		opacity: 0.45;
+	}
+}
+
+.timeoutBox {
+	margin: auto 0;
+	padding: 20px 16px;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+}
+
+.timeoutText {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--color-panel-text-muted);
+}
+
+.retryBtn {
+	padding: 7px 16px;
+	border-radius: 8px;
+	border: 1px solid var(--color-field-border);
+	background: var(--color-panel-bg-alt);
+	color: var(--color-panel-text);
+	font: inherit;
+	font-size: 0.82rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: var(--transition-smooth);
+
+	&:hover {
+		border-color: var(--color-panel-link);
+		color: var(--color-panel-link);
 	}
 }
 

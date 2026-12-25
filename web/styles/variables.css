@@ -19,20 +19,20 @@
   --border-radius-base: var(--theme-rounded-corners);
   --background-color-light: var(--theme-color-background-main);
   --modal-close-color: var(--theme-color-background-main);
-  --primary-color: #6544e9; /* Text link/secondary light text */
-  --primary-color-hover: #2386e2; /* Fun color 1 */
-  --primary-color-active: #7a5cf3; /* Text link hover */
-  --primary-1: #6544e9; /* Text link/secondary light text */
-  --primary-2: #2386e2; /* Fun color 1 */
-  --primary-3: #7a5cf3; /* Text link hover */
-  --primary-4: #da9eff; /* Fun color 2 */
-  --primary-5: #6544e9; /* Text link/secondary light text */
-  --primary-6: #2386e2; /* Fun color 1 */
-  --primary-7: #7a5cf3; /* Text link hover */
-  --primary-8: #da9eff; /* Fun color 2 */
-  --component-background: #e2e8f0; /* Light primary */
-  --body-background: #e2e8f0; /* Light primary */
-  --theme-rounded-corners: 12px; /* How much corners are rounded in places in the UI. */
+  --primary-color: #2164ce; /* Aoi Azure primary */
+  --primary-color-hover: #1956b9;
+  --primary-color-active: #7fb5ff;
+  --primary-1: #2164ce;
+  --primary-2: #1956b9;
+  --primary-3: #7fb5ff;
+  --primary-4: #a6ccff;
+  --primary-5: #2164ce;
+  --primary-6: #1956b9;
+  --primary-7: #7fb5ff;
+  --primary-8: #a6ccff;
+  --component-background: #f4f7fc;
+  --body-background: #f4f7fc;
+  --theme-rounded-corners: 10px; /* Modern studio corner radius */
   --theme-unknown-1: green; /* This should never be used and it means something is wrong. */
   --theme-unknown-2: red; /* This should never be used and it means something is wrong. */
   --theme-text-body-font-family: var(
@@ -143,7 +143,7 @@
   --theme-color-components-video-status-bar-foreground: var(
     --theme-color-palette-4
   ); /* The foreground color of the video status bar */
-  --color-unknown: #7a5cf3;
+  --color-unknown: #7fb5ff;
   --color-unknown-2: #fffffe;
   --color-owncast-user-0: #ff717b;
   --color-owncast-user-1: #f4e413;
@@ -151,26 +151,26 @@
   --color-owncast-user-3: #58f40b;
   --color-owncast-user-4: #0bf4f4;
   --color-owncast-user-5: #16a8f7;
-  --color-owncast-user-6: #9a92ff;
+  --color-owncast-user-6: #80b7ff;
   --color-owncast-user-7: #ff53ff;
-  --color-owncast-palette-0: #12161d; /* Dark primary */
-  --color-owncast-palette-1: #2d3748; /* Dark secondary */
-  --color-owncast-palette-2: #000000; /* Dark alternate */
-  --color-owncast-palette-3: #e2e8f0; /* Light primary */
-  --color-owncast-palette-4: #ffffff; /* Light secondary */
-  --color-owncast-palette-5: #c3dafe; /* Light alternate */
-  --color-owncast-palette-6: #6544e9; /* Text link/secondary light text */
-  --color-owncast-palette-7: #7a5cf3; /* Text link hover */
-  --color-owncast-palette-8: #b6b3c6; /* Disabled background */
-  --color-owncast-palette-9: #39373d; /* Neutral dark */
-  --color-owncast-palette-10: #3d3f52; /* Neutral gray light - darkened for better readability */
-  --color-owncast-palette-11: #2386e2; /* Fun color 1 */
-  --color-owncast-palette-12: #da9eff; /* Fun color 2 */
-  --color-owncast-palette-13: #42bea6; /* Fun color 3 */
-  --color-owncast-palette-14: #f0f3f8; /* Light background */
-  --color-owncast-palette-15: #eff1f4; /* Lighter background */
-  --color-owncast-palette-error: #ff4b39; /* Error */
-  --color-owncast-palette-warning: #ffc655; /* Warning */
+  --color-owncast-palette-0: #0b1120; /* Midnight Navy */
+  --color-owncast-palette-1: #17243b; /* Navy secondary */
+  --color-owncast-palette-2: #000000; /* Video backdrop */
+  --color-owncast-palette-3: #f1f5ff; /* Light primary */
+  --color-owncast-palette-4: #ffffff; /* White */
+  --color-owncast-palette-5: #c2d6f8; /* Soft sky */
+  --color-owncast-palette-6: #2164ce; /* Aoi Azure */
+  --color-owncast-palette-7: #1956b9; /* Azure hover */
+  --color-owncast-palette-8: #94a6c4; /* Disabled */
+  --color-owncast-palette-9: #253552; /* Navy muted */
+  --color-owncast-palette-10: #4a5d7a; /* Slate muted */
+  --color-owncast-palette-11: #3b82f6; /* Sky accent */
+  --color-owncast-palette-12: #93c5fd; /* Light sky */
+  --color-owncast-palette-13: #34d399; /* Success mint */
+  --color-owncast-palette-14: #ecf2fa; /* Light background */
+  --color-owncast-palette-15: #f4f7fc; /* Lighter background */
+  --color-owncast-palette-error: #dc2626; /* LIVE/Error red */
+  --color-owncast-palette-warning: #f59e0b; /* Warning amber */
   /* Inter Variable (Latin) + native Japanese system UI stack */
   --font-aoitube-body: var(--font-inter, 'Inter Variable'), system-ui, -apple-system, 'Hiragino Sans',
     'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'BIZ UDPGothic', 'Noto Sans JP', BlinkMacSystemFont,

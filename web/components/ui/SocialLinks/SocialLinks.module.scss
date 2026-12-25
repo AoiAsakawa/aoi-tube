@@ -1,20 +1,18 @@
 .link {
-	width: 40px;
-	height: 40px;
+	width: 42px;
+	height: 42px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	// Subtle light plate keeps monochrome dark marks (GitHub, X) legible on dark
-	// surfaces without distorting full-color brand icons like YouTube.
-	background: #f1f2f6;
+	background: var(--surface-2, #17243b);
 	border: 1px solid var(--color-panel-border-soft);
-	border-radius: 8px;
+	border-radius: 10px;
 	padding: 8px;
 	transition: var(--transition-smooth);
 
 	&:hover {
-		background: #ffffff;
+		background: var(--surface-3, #20314d);
 		border-color: var(--color-panel-link);
 	}
 
@@ -28,6 +26,15 @@
 		height: 100%;
 		object-fit: contain;
 	}
+
+	// Invert monochrome black brand marks (X, GitHub, TikTok, Threads) on dark surfaces.
+	&[data-platform='twitter'] img,
+	&[data-platform='x'] img,
+	&[data-platform='github'] img,
+	&[data-platform='tiktok'] img,
+	&[data-platform='threads'] img {
+		filter: brightness(0) invert(1);
+	}
 }
 
 .links {
@@ -35,7 +42,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-start;
-	gap: 0.6rem;
+	gap: 0.55rem;
 	margin-top: 10px;
 }
 
@@ -45,7 +52,16 @@
 		border-color: var(--color-panel-border-soft);
 
 		&:hover {
-			background: #e2e6ee;
+			background: var(--surface-3, #e2ecfa);
+			border-color: var(--color-panel-link);
+		}
+
+		&[data-platform='twitter'] img,
+		&[data-platform='x'] img,
+		&[data-platform='github'] img,
+		&[data-platform='tiktok'] img,
+		&[data-platform='threads'] img {
+			filter: none;
 		}
 	}
 }
